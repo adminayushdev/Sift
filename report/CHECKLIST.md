@@ -6,9 +6,10 @@ Out of scope for MVP: Google login.
 
 ## Current Status (2026-12-17)
 
-- Phase 0 is done: local `.env` is set, MongoDB and Upstash connect, server loads env and checks it on start, `/api/health` returns 200. Vercel env vars are pending deploy.
+- Phase 0 local items are verified (2026-12-17): `server/.env` has all required keys and values (`MONGODB_URI` uses DB `sift`, `JWT_SECRET` is 64 chars, `CLIENT_URL=http://localhost:5173`, `PORT=3001`), MongoDB connect succeeds, Upstash Redis `ping` returns `PONG`, client at `http://localhost:5173` returns 200, and `GET /api/health` returns 200 `{"status":"ok"}`. Vercel env vars are still pending deploy: no `.vercel` project or Vercel CLI is set up locally, so that item cannot be checked yet.
 - Google login is removed from MVP docs, env and setup steps.
-- Next: Phase 1 (Mongoose models and env validation on start), then Phase 2 (email + password auth and `Login.jsx`).
+- Phase 1 is split into small tasks in `docs/tasks/PHASE_1_TASKS.md`. Scaffold has `error.js`, `ratelimit.js`, `auth.js` stubs; models and auth middleware update are still pending.
+- Next: finish `docs/tasks/PHASE_1_TASKS.md` (T1-T10), then Phase 2 (email + password auth and `Login.jsx`).
 
 ## Phase 0: Keys and env
 
@@ -23,6 +24,8 @@ Guide: `docs/plans/KEYS_SETUP.md`
 - [ ] Add Vercel env vars before deploy
 
 ## Phase 1: Backend foundation
+
+Task breakdown: `docs/tasks/PHASE_1_TASKS.md`
 
 - [ ] Mongoose models: `User`, `Video`, `Playlist`, `Note`
 - [ ] Video belongs to one user. Note belongs to one video.

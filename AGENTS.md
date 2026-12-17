@@ -1,0 +1,97 @@
+# Sift
+
+## Summary
+
+Sift is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, save progress, and write timestamped notes. It is a mobile-first PWA built with React 19 (Vite, JavaScript, Tailwind CSS v4) in `client/` and Hono on Vercel serverless functions in `server/`. Data lives in MongoDB Atlas (Mongoose) and rate limits use Upstash Redis.
+
+The project is in Phase 1 of the plan. Only `GET /api/health` exists on the server. Client pages (`Login`, `Library`, `Playlists`, `Player`) are placeholders. Follow the phase order in `docs/PRD.md` and `report/CHECKLIST.md`.
+
+Snapshot: a single file, not dynamically updated. Confirm against the repo.
+
+## Must-read documents
+
+- `docs/PRD.md` - product requirements, scope, data rules, and non-functional requirements.
+- `report/CHECKLIST.md` - current phase status and the done criteria for each item.
+
+## Setup commands
+
+- Install all dependencies: `npm run install:all`
+- Start the API server (port 3001): `npm run dev:server`
+- Start the Vite client (port 5173): `npm run dev:client`
+- Build the client: `npm run build`
+- Syntax check the server: `npm --prefix server run check`
+- Health check: `curl http://localhost:3001/api/health`
+
+Run the server and client in two separate terminals. Vite proxies `/api` to `http://localhost:3001`.
+
+## Dev environment tips
+
+- Server env vars live in `server/.env`. Copy from `server/.env.example`. Required: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. `PORT` defaults to 3001.
+- Client env var: `VITE_API_URL` in `client/.env` (defaults to `/api`).
+- Never commit `.env` files or secrets. They are gitignored.
+- Server uses ES modules (`"type": "module"`) and imports with `.js` extensions.
+- Shell is Git Bash on Windows. Use POSIX syntax and forward slashes.
+- No test runner, linter, or formatter is installed. Verify with `npm --prefix server run check`, `npm run build`, and manual browser tests.
+
+## Code style
+
+- Single quotes, semicolons, 2-space indentation, trailing commas in multiline calls.
+- Named exports for components and helpers. Use `export default` for pages and the Hono app.
+- Tailwind v4: a single `@import "tailwindcss";` in `client/src/index.css`. No `tailwind.config` file. Use utility classes directly.
+- Icons come from `lucide-react`.
+- Client API calls go through `apiFetch` in `client/src/lib/api.js`. It sends cookies with `credentials: 'include'` and throws an `Error` with `code` and `status`.
+- Every screen must show loading, empty, and error states.
+
+## Backend conventions
+
+- Routes live in `server/src/routes/` and are mounted in `server/src/app.js` under `/api`.
+- Throw `new AppError(status, code, message)` for expected errors. The central handler in `server/src/middleware/error.js` returns `{ "error": { "code", "message" } }`. Never leak stack traces in production.
+- Status codes: 400 validation, 401 auth, 403 forbidden, 404 not found, 429 rate limit, 500 server error.
+- Read env values with `getEnv(name)` from `server/src/lib/env.js`.
+- Connect to MongoDB with `connectDb()` from `server/src/lib/db.js`. It caches the connection for serverless use.
+- Auth middleware `requireAuth` in `server/src/middleware/auth.js` reads the `token` httpOnly cookie and sets `c.set('userId', ...)`.
+- Rate limits: 100 requests/min for general routes, 10 requests/min for `/api/auth/*`, keyed by client IP.
+- Model and data rules from the PRD:
+  - `User`, `Video`, `Playlist`, `Note` collections: `users`, `videos`, `playlists`, `notes`.
+  - Every query filters by the current user. A user never sees another user's data.
+  - Signup creates the default playlist **Learning**.
+  - **Learning** cannot be deleted. Deleting another playlist moves its videos to **Learning**.
+  - Removing a video from **Learning** deletes the video from the library. Removing it from another playlist keeps it in the library.
+  - Deleting a video also deletes its notes and playlist links.
+  - Video title and thumbnail come from YouTube oEmbed. If oEmbed fails, return an error and do not save.
+  - Password hashes use bcrypt. Login sets a JWT in an httpOnly cookie.
+
+## API endpoints
+
+All routes are under `/api`.
+
+| Method | Route | Status |
+| --- | --- | --- |
+| GET | `/api/health` | Implemented |
+| POST | `/api/auth/signup` | Planned |
+| POST | `/api/auth/login` | Planned |
+| POST | `/api/auth/logout` | Planned |
+| GET | `/api/auth/me` | Planned |
+| GET / POST | `/api/videos` | Planned |
+| PATCH | `/api/videos/:id/watch` | Planned |
+| DELETE | `/api/videos/:id` | Planned |
+| GET / POST | `/api/playlists` | Planned |
+| GET / PATCH / DELETE | `/api/playlists/:id` | Planned |
+| POST | `/api/playlists/:id/videos` | Planned |
+| DELETE | `/api/playlists/:id/videos/:videoId` | Planned |
+| GET / POST | `/api/videos/:id/notes` | Planned |
+| DELETE | `/api/notes/:id` | Planned |
+
+Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player).
+
+## Testing instructions
+
+- No automated tests exist yet. Test changes manually in the browser (`npm run dev:server` and `npm run dev:client`).
+- Mark a checklist item `[x]` in `report/CHECKLIST.md` only after it is tested.
+- For each feature, test the happy path, auth rejection, invalid input, and persistence after reload.
+
+## Deployment
+
+- One Vercel project serves both apps on the same domain. `vercel.json` rewrites `/api/*` to `server/api/index.js` (entry exports `handle(app)`) and all other paths to the client app.
+- Set the server env vars on Vercel before deploy. `CLIENT_URL` is used for same-site cookies.
+- Out of scope for MVP: Google login, sharing, social features, offline video, nested folders, email verification, password reset, native apps, notifications, admin panel, import/export.
