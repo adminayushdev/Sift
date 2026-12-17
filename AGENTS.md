@@ -4,14 +4,17 @@
 
 Sift is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, save progress, and write timestamped notes. It is a mobile-first PWA built with React 19 (Vite, JavaScript, Tailwind CSS v4) in `client/` and Hono on Vercel serverless functions in `server/`. Data lives in MongoDB Atlas (Mongoose) and rate limits use Upstash Redis.
 
-The project is in Phase 1 of the plan. Only `GET /api/health` exists on the server. Client pages (`Login`, `Library`, `Playlists`, `Player`) are placeholders. Follow the phase order in `docs/PRD.md` and `report/CHECKLIST.md`.
+The project is in Phase 1 of the plan. Only `GET /api/health` exists on the server. Client pages (`Login`, `Library`, `Playlists`, `Player`) are placeholders. Follow the phase order in `docs/PRD.md`, `report/CHECKLIST.md`, and the mobile UI plan in `report/plan.md`.
+
+The app is mobile-only for now. Phone width (`< 768px`) gets the mobile UI. Tablet and desktop show a "Coming soon" modal (`ComingSoonModal`) and cannot use the app. Do not build desktop or tablet layouts until asked.
 
 Snapshot: a single file, not dynamically updated. Confirm against the repo.
 
 ## Must-read documents
 
 - `docs/PRD.md` - product requirements, scope, data rules, and non-functional requirements.
-- `report/CHECKLIST.md` - current phase status and the done criteria for each item.
+- `report/plan.md` - mobile-first UI plan: gate, component tree, design tokens, screen designs, and implementation phases M1-M7.
+- `report/CHECKLIST.md` - current phase status and the done criteria for each item. It includes PRD phases 0-8 and mobile phases M1-M7, with priority order and dependencies.
 
 ## Setup commands
 
@@ -84,11 +87,22 @@ All routes are under `/api`.
 
 Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player).
 
+## Mobile UI conventions
+
+- Follow `report/plan.md` for the mobile UI. Do its tasks in priority order from `report/CHECKLIST.md`: M1 (P0, gate and shell), then M2-M4 (P1), then M5-M7 (P2).
+- Mobile detection uses `window.matchMedia('(max-width: 767px)')` through the `useIsMobile` hook. No user-agent checks.
+- Put the gate in `client/src/App.jsx` so all routes are covered. The modal has no close button, blocks scroll and focus, and uses `role="dialog"` and `aria-modal="true"`.
+- Use the mobile design tokens from `client/src/index.css` (`@theme`). No new dependencies.
+- Mobile layout rules: bottom navigation (hidden on `/login` and `/watch/:videoId`), 44px minimum touch targets, safe-area padding, system font, inline error banners, and loading, empty, and error states on every page.
+- Confirm destructive actions (delete video, delete playlist, remove from Learning).
+- The plan defaults are breakpoint `< 768px`, landscape phones under 768px stay mobile, and a calm indigo accent. Change them only if the user asks.
+
 ## Testing instructions
 
 - No automated tests exist yet. Test changes manually in the browser (`npm run dev:server` and `npm run dev:client`).
 - Mark a checklist item `[x]` in `report/CHECKLIST.md` only after it is tested.
 - For each feature, test the happy path, auth rejection, invalid input, and persistence after reload.
+- Mobile UI tests use these viewports: 390x844 and 320x568 for mobile layouts; 768x1024 and 1440x900 for the "Coming soon" modal. Also test live resize between mobile and desktop width.
 
 ## Deployment
 

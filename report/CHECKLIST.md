@@ -9,7 +9,90 @@ Out of scope for MVP: Google login.
 - Phase 0 local items are verified (2026-12-17): `server/.env` has all required keys and values (`MONGODB_URI` uses DB `sift`, `JWT_SECRET` is 64 chars, `CLIENT_URL=http://localhost:5173`, `PORT=3001`), MongoDB connect succeeds, Upstash Redis `ping` returns `PONG`, client at `http://localhost:5173` returns 200, and `GET /api/health` returns 200 `{"status":"ok"}`. Vercel env vars are still pending deploy: no `.vercel` project or Vercel CLI is set up locally, so that item cannot be checked yet.
 - Google login is removed from MVP docs, env and setup steps.
 - Phase 1 is split into small tasks in `docs/tasks/PHASE_1_TASKS.md`. Scaffold has `error.js`, `ratelimit.js`, `auth.js` stubs; models and auth middleware update are still pending.
-- Next: finish `docs/tasks/PHASE_1_TASKS.md` (T1-T10), then Phase 2 (email + password auth and `Login.jsx`).
+- Mobile UI plan is in `report/plan.md`, split into phases M1-M7 below. Frontend-only phases (M1, M2) can start now, in parallel with backend Phase 1. Phases M3+ need the matching backend phase first.
+- Next: finish Phase 1 (T1-T10). Start M1 (mobile gate and shell) and M2 (mobile page skeletons) after that or in parallel.
+
+## Mobile UI priority order
+
+- **P0:** M1 - mobile gate and shell. This blocks all other UI work.
+- **P1:** M2 - mobile page skeletons; M3 - auth; M4 - playlists.
+- **P2:** M5 - player; M6 - notes; M7 - PWA polish and final test.
+- Defaults from `report/plan.md` until changed: mobile is width `< 768px`, landscape phones under 768px stay mobile, accent color is calm indigo.
+
+## Phase M1: Mobile gate and shell (P0)
+
+Plan: `report/plan.md` sections 3.1-3.3 and 4.1-4.2
+
+- [ ] M1.1 `useIsMobile` hook: `matchMedia('(max-width: 767px)')`, updates live on resize and rotation
+- [ ] M1.2 `ComingSoonModal`: centered card, app icon, "Sift is built for mobile. The desktop version is coming soon." message, no close button
+- [ ] M1.3 Modal accessibility: `role="dialog"`, `aria-modal`, `aria-labelledby`, focus stays inside, page scroll blocked
+- [ ] M1.4 Gate in `App.jsx`: desktop/tablet shows modal and hides the app from screen readers; mobile shows the app
+- [ ] M1.5 Design tokens in `client/src/index.css` (`@theme` colors, radius, spacing, shadow) and base mobile styles
+- [ ] M1.6 `BottomNav`: 3 tabs (Library, Playlists, Account), 44px targets, safe-area bottom padding, active state; hidden on `/login` and `/watch/:videoId`
+- [ ] M1.7 `AppHeader`: small brand row, user initial circle or logout button placeholder
+- [ ] M1.8 Verify: 390x844 shows app; 768x1024 and 1440x900 show modal; live resize switches both ways; no scroll behind modal
+
+## Phase M2: Mobile page skeletons (P1)
+
+No API calls in this phase. Local static data only.
+
+- [ ] M2.1 Shared components: `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`
+- [ ] M2.2 Login layout: brand mark, Log in / Sign up tabs, email and password fields, submit loading state, inline errors, switch link
+- [ ] M2.3 Library layout: sticky title + search + Add video button, add video bottom sheet shell with playlist picker
+- [ ] M2.4 `VideoCard`: 16:9 thumbnail, 2-line title, playlist chips, watched toggle and style, overflow menu with Delete confirm
+- [ ] M2.5 Library states: 3 skeleton cards, empty state, no search results, error banner with Retry
+- [ ] M2.6 Playlists list layout: name, video count, chevron, Learning lock badge, New playlist sheet
+- [ ] M2.7 Playlist detail page `/playlists/:id`: back bar, name, rename/delete actions, video list with remove action, Learning warning text
+- [ ] M2.8 Player layout: back bar with title, 16:9 player placeholder, progress bar, watched toggle, notes section with empty state and note composer
+- [ ] M2.9 Verify at 390x844 and 320x568: bottom nav, sheets open and close, touch targets 44px, no clipped text, no horizontal scroll
+
+## Phase M3: Connect auth and Library (P1)
+
+Needs backend Phase 2 and Phase 3 done first.
+
+- [ ] M3.1 `AuthContext` (`client/src/lib/auth.jsx`): user, loading, login, signup, logout, refresh; calls `/api/auth/me` on load
+- [ ] M3.2 Login page wired to signup and login API: loading, field errors, server error banner, redirect to `/` on success, return to previous page
+- [ ] M3.3 Protected routes: logged-out users go to `/login`; header shows user initial and logout action
+- [ ] M3.4 Library list wired to `GET /api/videos` with loading, empty, and error states
+- [ ] M3.5 Add video sheet wired to `POST /api/videos` and playlist picker (default Learning); show oEmbed error inline and keep sheet open
+- [ ] M3.6 Live title search, watched toggle (`PATCH /api/videos/:id/watch`), delete with confirm (`DELETE /api/videos/:id`)
+- [ ] M3.7 Test on mobile viewport and check off matching Phase 2 and Phase 3 items
+
+## Phase M4: Playlists (P1)
+
+Needs backend Phase 4 done first.
+
+- [ ] M4.1 Playlists list wired to `GET /api/playlists` with video counts
+- [ ] M4.2 Create and rename playlists through bottom sheet (`POST` / `PATCH /api/playlists`), name required and trimmed
+- [ ] M4.3 Delete playlist with confirm; Learning cannot be deleted; message says videos move to Learning
+- [ ] M4.4 Playlist detail wired to `GET /api/playlists/:id`, add and remove videos, Learning remove warning says video is deleted from library
+- [ ] M4.5 Loading, empty, and error states for list and detail
+- [ ] M4.6 Test playlist CRUD, video in many playlists, delete moves videos to Learning, and check off matching Phase 4 items
+
+## Phase M5: Player and progress (P2)
+
+Needs backend Phase 5 done first.
+
+- [ ] M5.1 Player uses YouTube IFrame Player API for `/watch/:videoId` with loading and error states
+- [ ] M5.2 Save progress every 5 seconds, on pause, tab hide, and close; resume from saved position
+- [ ] M5.3 Auto-pause when tab is hidden; auto-mark complete at 95%; progress bar and watched toggle wired
+- [ ] M5.4 Player top bar: back button to Library or playlist, single-line title
+- [ ] M5.5 Test: reload resumes at same time, tab switch pauses, 95% marks complete, and check off matching Phase 5 items
+
+## Phase M6: Notes (P2)
+
+Needs backend Phase 6 done first.
+
+- [ ] M6.1 Notes list wired to `GET /api/videos/:id/notes` with loading, empty, and error states
+- [ ] M6.2 Add note composer: current timestamp prefilled, text field, saves with `POST /api/videos/:id/notes`
+- [ ] M6.3 Tap timestamp chip seeks player to that time; delete note with `DELETE /api/notes/:id`
+- [ ] M6.4 Test notes per user and video, seek, delete, and check off matching Phase 6 items
+
+## Phase M7: PWA polish and final mobile test (P2)
+
+- [ ] M7.1 Theme color matches mobile header; manifest, icons, install prompt, fullscreen, offline app shell checked on phone
+- [ ] M7.2 Final mobile check at 390x844 and 320x568; modal check at 768x1024 and 1440x900
+- [ ] M7.3 Update `report/CHECKLIST.md` and `report/plan.md` with test results and any decision changes
 
 ## Phase 0: Keys and env
 
