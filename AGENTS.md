@@ -4,7 +4,7 @@
 
 Sift is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, save progress, and write timestamped notes. It is a mobile-first PWA built with React 19 (Vite, JavaScript, Tailwind CSS v4) in `client/` and Hono on Vercel serverless functions in `server/`. Data lives in MongoDB Atlas (Mongoose) and rate limits use Upstash Redis.
 
-The project is in Phase 1 of the plan. Only `GET /api/health` exists on the server. Client pages (`Login`, `Library`, `Playlists`, `Player`) are placeholders. Follow the phase order in `docs/PRD.md`, `report/CHECKLIST.md`, and the mobile UI plan in `report/plan.md`.
+Stage 1 (backend foundation) is done: Mongoose models exist and the auth, error, and rate limit middleware are tested with Vitest. Only `GET /api/health` exists as a route. The next task is M1.1 (mobile gate and shell, Stage 2); Stage 3 (auth API) can run in parallel. Client pages (`Login`, `Library`, `Playlists`, `Player`) are placeholders. Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
 
 The app is mobile-only for now. Phone width (`< 768px`) gets the mobile UI. Tablet and desktop show a "Coming soon" modal (`ComingSoonModal`) and cannot use the app. Do not build desktop or tablet layouts until asked.
 
@@ -14,7 +14,7 @@ Snapshot: a single file, not dynamically updated. Confirm against the repo.
 
 - `docs/PRD.md` - product requirements, scope, data rules, and non-functional requirements.
 - `report/plan.md` - mobile-first UI plan: gate, component tree, design tokens, screen designs, and implementation phases M1-M7.
-- `report/CHECKLIST.md` - current phase status and the done criteria for each item. It includes PRD phases 0-8 and mobile phases M1-M7, with priority order and dependencies.
+- `report/CHECKLIST.md` - ordered build plan and current status. It has Stages 0-14 (PRD phases 0-8 and mobile phases M1-M7 mixed in dependency order). Work top to bottom; task IDs like `P1.1` or `M1.1` stay stable. It is the single task list (`docs/tasks/` no longer exists).
 
 ## Setup commands
 
@@ -22,6 +22,8 @@ Snapshot: a single file, not dynamically updated. Confirm against the repo.
 - Start the API server (port 3001): `npm run dev:server`
 - Start the Vite client (port 5173): `npm run dev:client`
 - Build the client: `npm run build`
+- Run server tests: `npm --prefix server test` (Vitest, one run)
+- Watch server tests: `npm --prefix server run test:watch`
 - Syntax check the server: `npm --prefix server run check`
 - Health check: `curl http://localhost:3001/api/health`
 
@@ -34,7 +36,7 @@ Run the server and client in two separate terminals. Vite proxies `/api` to `htt
 - Never commit `.env` files or secrets. They are gitignored.
 - Server uses ES modules (`"type": "module"`) and imports with `.js` extensions.
 - Shell is Git Bash on Windows. Use POSIX syntax and forward slashes.
-- No test runner, linter, or formatter is installed. Verify with `npm --prefix server run check`, `npm run build`, and manual browser tests.
+- Server tests use Vitest (`server/test/*.test.js`). No linter or formatter is installed. Verify with `npm --prefix server test`, `npm --prefix server run check`, `npm run build`, and manual browser tests.
 
 ## Code style
 
@@ -55,6 +57,11 @@ Run the server and client in two separate terminals. Vite proxies `/api` to `htt
 - Auth middleware `requireAuth` in `server/src/middleware/auth.js` reads the `token` httpOnly cookie and sets `c.set('userId', ...)`.
 - Rate limits: 100 requests/min for general routes, 10 requests/min for `/api/auth/*`, keyed by client IP.
 - Model and data rules from the PRD:
+  - Models live in `server/src/models/`: `User.js`, `Video.js`, `Playlist.js`, `Note.js`.
+  - `User`: unique, lowercase, trimmed `email`; `passwordHash` is hidden in JSON output.
+  - `Video`: `userId`, `youtubeId`, `url`, `title`, `thumbnail`, `watched` (default false), `progress` (seconds, default 0), timestamps.
+  - `Playlist`: `userId`, `name` (trimmed, unique per user), `isDefault` (true for **Learning**), `videos` list of Video ids, timestamps.
+  - `Note`: `userId`, `videoId`, `time` (seconds), `text` (trimmed), timestamps.
   - `User`, `Video`, `Playlist`, `Note` collections: `users`, `videos`, `playlists`, `notes`.
   - Every query filters by the current user. A user never sees another user's data.
   - Signup creates the default playlist **Learning**.
@@ -85,6 +92,8 @@ All routes are under `/api`.
 | GET / POST | `/api/videos/:id/notes` | Planned |
 | DELETE | `/api/notes/:id` | Planned |
 
+A video progress save route (for resume) is not in this table yet. Add it in task `P5.1` and update this table then.
+
 Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player).
 
 ## Mobile UI conventions
@@ -99,7 +108,11 @@ Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player)
 
 ## Testing instructions
 
-- No automated tests exist yet. Test changes manually in the browser (`npm run dev:server` and `npm run dev:client`).
+- Server tests use Vitest. Put test files in `server/test/*.test.js`. Run them with `npm --prefix server test`. Current tests: `health`, `models`, `auth`, `error`, `ratelimit` (no Upstash fallback only).
+- Use Hono's `app.request(path, init)` to test routes without a running server.
+- Write the test first, watch it fail, then write the code (TDD).
+- Test models without a database where possible (`doc.validate()`). Do not write test data to the real Atlas database.
+- Test client UI changes manually in the browser (`npm run dev:server` and `npm run dev:client`).
 - Mark a checklist item `[x]` in `report/CHECKLIST.md` only after it is tested.
 - For each feature, test the happy path, auth rejection, invalid input, and persistence after reload.
 - Mobile UI tests use these viewports: 390x844 and 320x568 for mobile layouts; 768x1024 and 1440x900 for the "Coming soon" modal. Also test live resize between mobile and desktop width.
@@ -107,5 +120,5 @@ Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player)
 ## Deployment
 
 - One Vercel project serves both apps on the same domain. `vercel.json` rewrites `/api/*` to `server/api/index.js` (entry exports `handle(app)`) and all other paths to the client app.
-- Set the server env vars on Vercel before deploy. `CLIENT_URL` is used for same-site cookies.
+- Set the server env vars on Vercel before deploy (task `P0.8`). `CLIENT_URL` is used for same-site cookies.
 - Out of scope for MVP: Google login, sharing, social features, offline video, nested folders, email verification, password reset, native apps, notifications, admin panel, import/export.

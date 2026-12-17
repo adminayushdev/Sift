@@ -1,6 +1,6 @@
 # Sift Mobile-First UI Plan
 
-Status: Draft
+Status: In progress (2026-12-17: backend Stage 1 done, M1 next)
 Date: 2026-12-17
 Scope: Frontend only (`client/`). Backend routes and data model follow `docs/PRD.md`.
 
@@ -201,7 +201,8 @@ Define tokens in `client/src/index.css` instead of scattering hex values:
   - Resize desktop to mobile and back: modal toggles without reload.
   - Tablet viewport (768x1024): modal shows.
   - Small phone (320x568): no clipped text or overlapping controls.
-- Add API and features tests only after those phases exist, following `report/CHECKLIST.md`.
+- Server API and model tests use Vitest (`server/test/*.test.js`, `npm --prefix server test`). Write the test first, then the code. Client UI checks stay manual in the browser.
+- Follow the task order and test steps in `report/CHECKLIST.md`.
 - Record test results in `report/CHECKLIST.md` and update this plan if a decision changes.
 
 ## 7. Open Points

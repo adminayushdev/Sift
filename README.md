@@ -1,6 +1,6 @@
 # Sift
 
-Sift is a personal learning library for YouTube videos. Save any YouTube link, organize videos into playlists, and watch them in a clean player with no distractions. Sift saves your progress, so you always continue from where you stopped. It is a mobile-first installable web app (PWA) that also works on desktop.
+Sift is a personal learning library for YouTube videos. Save any YouTube link, organize videos into playlists, and watch them in a clean player with no distractions. Sift saves your progress, so you always continue from where you stopped. It is a mobile-first installable web app (PWA). The app is phone-only for now; tablet and desktop show a "Coming soon" message.
 
 ## Features
 
@@ -25,7 +25,7 @@ Sift is a personal learning library for YouTube videos. Save any YouTube link, o
 
 ### Requirements
 
-- Node.js 18 or newer
+- Node.js 20 or newer
 - A MongoDB Atlas account
 - An Upstash Redis account
 
@@ -37,7 +37,7 @@ npm run install:all
 
 ### 2. Set up env vars
 
-Read the full guide in [`docs/plans/KEYS_SETUP.md`](docs/plans/KEYS_SETUP.md). Then copy the example file and fill every value:
+Copy the example file and fill every value:
 
 ```bash
 cp server/.env.example server/.env
@@ -70,6 +70,20 @@ npm run dev:client
 npm run build
 ```
 
+### 5. Run tests
+
+Server tests use Vitest:
+
+```bash
+npm --prefix server test
+```
+
+Syntax check the server:
+
+```bash
+npm --prefix server run check
+```
+
 ## Project Structure
 
 ```
@@ -81,17 +95,20 @@ sift/
 │       └── pages/       # Login, Library, Playlists, Player
 ├── server/              # Hono backend
 │   ├── api/             # Vercel server entry
+│   ├── test/            # Vitest tests
 │   └── src/
 │       ├── lib/         # Database and env setup
-│       ├── middleware/   # Auth, error handler, rate limit
-│       └── routes/      # API routes
-├── docs/                # PRD, plans, and task checklist
+│       ├── middleware/  # Auth, error handler, rate limit
+│       ├── models/      # User, Video, Playlist, Note
+│       └── routes/      # API routes (only health so far)
+├── docs/                # Product requirements (PRD)
+├── report/              # Build checklist and mobile UI plan
 └── package.json         # Root scripts
 ```
 
 ## API Overview
 
-All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`.
+All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`. Only `GET /api/health` is implemented now. The other routes below are planned; follow `report/CHECKLIST.md` for build order.
 
 | Method | Route | Purpose |
 | --- | --- | --- |

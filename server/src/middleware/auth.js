@@ -11,6 +11,9 @@ export async function requireAuth(c, next) {
   }
   try {
     const payload = jwt.verify(decodeURIComponent(token), getEnv('JWT_SECRET'));
+    if (!payload || typeof payload !== 'object' || !payload.sub) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Session is invalid or expired');
+    }
     c.set('userId', payload.sub);
   } catch {
     throw new AppError(401, 'UNAUTHORIZED', 'Session is invalid or expired');

@@ -7,7 +7,7 @@ try {
   assertEnv();
 } catch (err) {
   console.error(err.message);
-  console.error('Copy server/.env.example to server/.env and fill all values. See docs/plans/KEYS_SETUP.md.');
+  console.error('Copy server/.env.example to server/.env and fill all values.');
   process.exit(1);
 }
 
