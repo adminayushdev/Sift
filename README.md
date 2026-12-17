@@ -72,10 +72,17 @@ npm run build
 
 ### 5. Run tests
 
-Server tests use Vitest:
+Tests use Vitest (server and client):
+
+```bash
+npm test
+```
+
+Run one side only:
 
 ```bash
 npm --prefix server test
+npm --prefix client test
 ```
 
 Syntax check the server:
@@ -91,8 +98,10 @@ sift/
 ├── client/              # React + Vite PWA frontend
 │   ├── public/          # Icons and manifest assets
 │   └── src/
-│       ├── lib/         # API helper
-│       └── pages/       # Login, Library, Playlists, Player
+│       ├── components/  # ComingSoonModal, AppHeader, BottomNav (+ tests)
+│       ├── lib/         # apiFetch helper and useIsMobile hook (+ test)
+│       ├── pages/       # Login, Library, Playlists, Player
+│       └── test/        # Test setup and matchMedia fake
 ├── server/              # Hono backend
 │   ├── api/             # Vercel server entry
 │   ├── test/            # Vitest tests

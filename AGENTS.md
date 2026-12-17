@@ -4,7 +4,7 @@
 
 Sift is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, save progress, and write timestamped notes. It is a mobile-first PWA built with React 19 (Vite, JavaScript, Tailwind CSS v4) in `client/` and Hono on Vercel serverless functions in `server/`. Data lives in MongoDB Atlas (Mongoose) and rate limits use Upstash Redis.
 
-Stage 1 (backend foundation) is done: Mongoose models exist and the auth, error, and rate limit middleware are tested with Vitest. Only `GET /api/health` exists as a route. The next task is M1.1 (mobile gate and shell, Stage 2); Stage 3 (auth API) can run in parallel. Client pages (`Login`, `Library`, `Playlists`, `Player`) are placeholders. Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
+Stage 1 (backend foundation) and Stage 2 (mobile gate and shell, M1) are done. Mongoose models exist; the auth, error, and rate limit middleware are tested with Vitest. Only `GET /api/health` exists as a route. The mobile shell (`useIsMobile`, `ComingSoonModal`, `AppHeader`, `BottomNav`, `@theme` tokens, gate in `App.jsx`) is built and tested. Client pages (`Login`, `Library`, `Playlists`, `Player`) are still placeholders. Next tasks: M2.1 (Stage 5 page skeletons) or P2.1 (Stage 3 auth API). Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
 
 The app is mobile-only for now. Phone width (`< 768px`) gets the mobile UI. Tablet and desktop show a "Coming soon" modal (`ComingSoonModal`) and cannot use the app. Do not build desktop or tablet layouts until asked.
 
@@ -22,8 +22,11 @@ Snapshot: a single file, not dynamically updated. Confirm against the repo.
 - Start the API server (port 3001): `npm run dev:server`
 - Start the Vite client (port 5173): `npm run dev:client`
 - Build the client: `npm run build`
+- Run all tests: `npm test` (server, then client)
 - Run server tests: `npm --prefix server test` (Vitest, one run)
 - Watch server tests: `npm --prefix server run test:watch`
+- Run client tests: `npm --prefix client test` (Vitest + jsdom + Testing Library)
+- Watch client tests: `npm --prefix client run test:watch`
 - Syntax check the server: `npm --prefix server run check`
 - Health check: `curl http://localhost:3001/api/health`
 
@@ -36,7 +39,7 @@ Run the server and client in two separate terminals. Vite proxies `/api` to `htt
 - Never commit `.env` files or secrets. They are gitignored.
 - Server uses ES modules (`"type": "module"`) and imports with `.js` extensions.
 - Shell is Git Bash on Windows. Use POSIX syntax and forward slashes.
-- Server tests use Vitest (`server/test/*.test.js`). No linter or formatter is installed. Verify with `npm --prefix server test`, `npm --prefix server run check`, `npm run build`, and manual browser tests.
+- Server tests use Vitest (`server/test/*.test.js`). Client tests use Vitest with jsdom and Testing Library (`client/src/**/*.test.jsx`). No linter or formatter is installed. Verify with `npm test`, `npm --prefix server run check`, `npm run build`, and browser checks with `agent-browser`.
 
 ## Code style
 
@@ -101,18 +104,20 @@ Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player)
 - Follow `report/plan.md` for the mobile UI. Do its tasks in priority order from `report/CHECKLIST.md`: M1 (P0, gate and shell), then M2-M4 (P1), then M5-M7 (P2).
 - Mobile detection uses `window.matchMedia('(max-width: 767px)')` through the `useIsMobile` hook. No user-agent checks.
 - Put the gate in `client/src/App.jsx` so all routes are covered. The modal has no close button, blocks scroll and focus, and uses `role="dialog"` and `aria-modal="true"`.
-- Use the mobile design tokens from `client/src/index.css` (`@theme`). No new dependencies.
+- Use the mobile design tokens from `client/src/index.css` (`@theme`): `bg`, `surface`, `text`, `muted`, `border`, `accent`, `accent-soft`, `danger`, `success`, `rounded-card`, `rounded-control`, `rounded-chip`, `p-page`, `p-section`, `gap-list`, `shadow-card`. No new runtime dependencies (test devDependencies are allowed).
 - Mobile layout rules: bottom navigation (hidden on `/login` and `/watch/:videoId`), 44px minimum touch targets, safe-area padding, system font, inline error banners, and loading, empty, and error states on every page.
 - Confirm destructive actions (delete video, delete playlist, remove from Learning).
 - The plan defaults are breakpoint `< 768px`, landscape phones under 768px stay mobile, and a calm indigo accent. Change them only if the user asks.
 
 ## Testing instructions
 
-- Server tests use Vitest. Put test files in `server/test/*.test.js`. Run them with `npm --prefix server test`. Current tests: `health`, `models`, `auth`, `error`, `ratelimit` (no Upstash fallback only).
+- Server tests use Vitest. Put test files in `server/test/*.test.js`. Run them with `npm --prefix server test`. Current test files: `health.test.js`, `models.test.js`, `auth.test.js`, `error.test.js`, `ratelimit.test.js` (rate limit tests use a local fallback, not live Upstash).
 - Use Hono's `app.request(path, init)` to test routes without a running server.
+- Client tests use Vitest with jsdom and Testing Library. Put test files next to the code as `*.test.jsx` / `*.test.js`. Setup is in `client/src/test/setup.js`. Current test files: `App.test.jsx`, `components/ComingSoonModal.test.jsx`, `components/AppHeader.test.jsx`, `components/BottomNav.test.jsx`, `lib/useIsMobile.test.js`.
+- `window.matchMedia` is faked in `client/src/test/matchMedia.js`. Use `setMobile(true|false)` to change the viewport state live in tests; `resetMatchMedia()` runs before each test.
 - Write the test first, watch it fail, then write the code (TDD).
 - Test models without a database where possible (`doc.validate()`). Do not write test data to the real Atlas database.
-- Test client UI changes manually in the browser (`npm run dev:server` and `npm run dev:client`).
+- After client tests pass, check the real UI in the browser with `agent-browser` (start `npm run dev:client`, set the viewport, and check layout, scroll, and tap target sizes).
 - Mark a checklist item `[x]` in `report/CHECKLIST.md` only after it is tested.
 - For each feature, test the happy path, auth rejection, invalid input, and persistence after reload.
 - Mobile UI tests use these viewports: 390x844 and 320x568 for mobile layouts; 768x1024 and 1440x900 for the "Coming soon" modal. Also test live resize between mobile and desktop width.

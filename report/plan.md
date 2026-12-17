@@ -1,6 +1,6 @@
 # Sift Mobile-First UI Plan
 
-Status: In progress (2026-12-17: backend Stage 1 done, M1 next)
+Status: In progress (2026-12-17: backend Stage 1 and M1 done; next is M2 page skeletons or Stage 3 auth API)
 Date: 2026-12-17
 Scope: Frontend only (`client/`). Backend routes and data model follow `docs/PRD.md`.
 
@@ -79,8 +79,9 @@ client/src/
    └─ Player.jsx
 ```
 
+- Built in M1: `App.jsx`, `index.css`, `lib/useIsMobile.js`, `components/ComingSoonModal.jsx`, `components/AppHeader.jsx`, `components/BottomNav.jsx`. The other components and page layouts are planned for M2+.
 - Keep components small and local. Add a component only when two pages use it or the page gets hard to read.
-- No new dependencies. Use React, React Router, Tailwind CSS v4, and `lucide-react`, as the PRD states.
+- No new runtime dependencies. Use React, React Router, Tailwind CSS v4, and `lucide-react`, as the PRD states. Test-only devDependencies (Vitest, jsdom, Testing Library) are allowed for client tests.
 
 ### 3.3 Navigation model
 
@@ -201,7 +202,7 @@ Define tokens in `client/src/index.css` instead of scattering hex values:
   - Resize desktop to mobile and back: modal toggles without reload.
   - Tablet viewport (768x1024): modal shows.
   - Small phone (320x568): no clipped text or overlapping controls.
-- Server API and model tests use Vitest (`server/test/*.test.js`, `npm --prefix server test`). Write the test first, then the code. Client UI checks stay manual in the browser.
+- Server API and model tests use Vitest (`server/test/*.test.js`). Client component and hook tests use Vitest with jsdom and Testing Library (`client/src/**/*.test.jsx`). Run both with `npm test`. Write the test first, then the code. Real viewport checks use the browser (`agent-browser`).
 - Follow the task order and test steps in `report/CHECKLIST.md`.
 - Record test results in `report/CHECKLIST.md` and update this plan if a decision changes.
 

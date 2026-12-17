@@ -12,15 +12,16 @@ Out of scope for MVP: Google login.
 - **Order:** Stages 1-14 follow the dependency order: backend route first, then the matching mobile screen.
 - **Labels:** `[BE]` = server only, `[FE]` = client only, `[BE+FE]` = both.
 - **Status:** `[ ]` = not done, `[x]` = done and tested.
-- **Tests:** server tests use Vitest in `server/test/*.test.js`. Run them with `npm --prefix server test`. Client UI checks are manual in the browser.
+- **Tests:** server tests use Vitest in `server/test/*.test.js`. Client tests use Vitest in `client/src/**/*.test.jsx`. Run all with `npm test`. Real viewport and visual checks use the browser (`agent-browser`).
 
 ## Current Status (2026-12-17)
 
 - Phase 0 local items are verified (2026-12-17): `server/.env` has all required keys and values (`MONGODB_URI` uses DB `sift`, `JWT_SECRET` is 64 chars, `CLIENT_URL=http://localhost:5173`, `PORT=3001`), MongoDB connect succeeds, Upstash Redis `ping` returns `PONG`, client at `http://localhost:5173` returns 200, and `GET /api/health` returns 200 `{"status":"ok"}`. Vercel env vars are still pending deploy.
-- **Stage 1 (Backend foundation) is done and tested (2026-12-17).** Models `User`, `Video`, `Playlist`, `Note` are in `server/src/models/`. `requireAuth` now rejects a token with no `userId`. Vitest suite: 39 tests pass (`npm --prefix server test`). `npm --prefix server run check` passes. Live checks: `/api/health` 200, 11th `/api/auth/*` request in a minute returns 429 `RATE_LIMITED`, `connectDb()` pings Atlas `sift` DB.
-- No feature routes exist yet (auth, videos, playlists, notes). Client pages are still placeholders. No mobile shell, no `useIsMobile`, no `@theme` tokens, no `components/` folder.
+- **Stage 1 (Backend foundation) is done and tested (2026-12-17).** Models `User`, `Video`, `Playlist`, `Note` are in `server/src/models/`. `requireAuth` now rejects a token with no `userId`. Server Vitest suite: 39 tests pass. `npm --prefix server run check` passes. Live checks: `/api/health` 200, 11th `/api/auth/*` request in a minute returns 429 `RATE_LIMITED`, `connectDb()` pings Atlas `sift` DB.
+- **Stage 2 (Mobile gate and shell, M1) is done and tested (2026-12-17).** `useIsMobile`, `ComingSoonModal`, `AppHeader`, `BottomNav`, `@theme` tokens, and the gate in `App.jsx` are in place. Client Vitest suite: 18 tests pass. `npm run build` passes. Browser checks with `agent-browser`: 390x844 shows the app with 54px nav targets and no horizontal scroll; 768x1024 and 1440x900 show the modal, lock body scroll, keep focus inside the dialog, and hide the app (`inert`, `aria-hidden`); live resize switches both ways.
+- No feature routes exist yet (auth, videos, playlists, notes). Client pages are still placeholders.
 - `docs/tasks/PHASE_1_TASKS.md` was removed from this repo; the task list now lives in this file.
-- Next task: **M1.1** (Stage 2, P0). Stage 3 (**P2.1**) can start in parallel.
+- Next task: **M2.1** (Stage 5, P1) or **P2.1** (Stage 3, P1).
 
 ## Stage 0: Keys and env [DONE]
 
@@ -53,14 +54,14 @@ Goal: models, auth guard, error shape and rate limit ready for all routes.
 
 Goal: phone users see the app; tablet/desktop users see the modal. Can run in parallel with Stage 1.
 
-- [ ] M1.1 `useIsMobile` hook in `client/src/lib/useIsMobile.js`: `matchMedia('(max-width: 767px)')`, updates live on resize and rotation
-- [ ] M1.2 `ComingSoonModal`: centered card, app icon, "Sift is built for mobile. The desktop version is coming soon." message, no close button
-- [ ] M1.3 Modal accessibility: `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, focus stays inside, page scroll blocked
-- [ ] M1.4 Gate in `App.jsx`: desktop/tablet shows modal and hides the app from screen readers; mobile shows the app
-- [ ] M1.5 Design tokens in `client/src/index.css` (`@theme` colors, radius, spacing, shadow) and base mobile styles (system font, safe areas, reduced motion)
-- [ ] M1.6 `BottomNav`: 3 tabs (Library, Playlists, Account), 44px targets, safe-area bottom padding, active state; hidden on `/login` and `/watch/:videoId`
-- [ ] M1.7 `AppHeader`: small brand row, user initial circle or logout button placeholder
-- [ ] M1.8 Verify: 390x844 shows app; 768x1024 and 1440x900 show modal; live resize switches both ways; no scroll behind modal
+- [x] M1.1 `useIsMobile` hook in `client/src/lib/useIsMobile.js`: `matchMedia('(max-width: 767px)')`, updates live on resize and rotation
+- [x] M1.2 `ComingSoonModal`: centered card, app icon, "Sift is built for mobile. The desktop version is coming soon." message, no close button
+- [x] M1.3 Modal accessibility: `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, focus stays inside, page scroll blocked
+- [x] M1.4 Gate in `App.jsx`: desktop/tablet shows modal and hides the app from screen readers (`inert` + `aria-hidden`); mobile shows the app
+- [x] M1.5 Design tokens in `client/src/index.css` (`@theme` colors, radius, spacing, shadow) and base mobile styles (system font, focus ring, reduced motion); visual CSS check in browser
+- [x] M1.6 `BottomNav`: 3 tabs (Library, Playlists, Account), 44px targets (54px live), safe-area bottom padding, active state; hidden on `/login` and `/watch/:videoId`
+- [x] M1.7 `AppHeader`: small brand row, account placeholder circle link
+- [x] M1.8 Verify: 390x844 shows app; 768x1024 and 1440x900 show modal; live resize switches both ways; scroll locked behind modal; no horizontal scroll
 
 ## Stage 3: Auth API (PRD Phase 2 backend) [BE]
 
