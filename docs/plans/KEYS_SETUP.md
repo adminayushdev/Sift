@@ -8,7 +8,6 @@ This guide shows how to get every key and env value the app needs. Do the steps 
 | --- | --- | --- |
 | MongoDB Atlas | `MONGODB_URI` | Database |
 | Upstash Redis | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Rate limiting |
-| Google Cloud OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google login |
 | Your own random string | `JWT_SECRET` | Login session cookie |
 | Local server | `PORT`, `CLIENT_URL` | Local dev only |
 
@@ -34,7 +33,13 @@ YouTube title and thumbnail use oEmbed. The player uses the YouTube IFrame Playe
 8. Put your password in the string. Add the database name `sift` before the `?`:
    `mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/sift?retryWrites=true&w=majority`
 
-Put this in `MONGODB_URI`.
+Put this in `MONGODB_URI`. Example format for your cluster (do not put a real password in this doc):
+
+```
+mongodb+srv://<username>:<password>@adminayush.ffyupta.mongodb.net/sift?retryWrites=true&w=majority
+```
+
+Note: if Atlas gives you a string without `/sift` and without `?retryWrites=true&w=majority`, add both parts as shown above.
 
 Note: if your password has special characters like `@`, `:`, `/`, encode them first (for example `@` becomes `%40`).
 
@@ -53,29 +58,7 @@ Note: if your password has special characters like `@`, `:`, `/`, encode them fi
 
 ---
 
-## 3. Google OAuth
-
-1. Open https://console.cloud.google.com and sign in.
-2. Create a new project (for example `Sift`).
-3. Go to **APIs & Services** > **OAuth consent screen**.
-   - User type: **External**.
-   - App name: `Sift`. Fill the support email and developer email.
-   - Scopes: add `email` and `profile`.
-   - Test users: add your own Gmail while the app is in testing mode.
-4. Go to **APIs & Services** > **Credentials** > **Create Credentials** > **OAuth client ID**.
-   - Application type: **Web application**.
-   - Name: `Sift Web`.
-5. In **Authorized redirect URIs**, add both:
-   - Local: `http://localhost:3001/api/auth/google/callback`
-   - Production: `https://<your-domain>/api/auth/google/callback` (add this after deploy)
-6. Copy the **Client ID** and **Client secret**.
-7. Put them in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-
-The redirect path must match the server route exactly. The PRD uses the redirect flow, not a popup.
-
----
-
-## 4. JWT secret
+## 3. JWT secret
 
 Make one long random string. Run this in Git Bash:
 
@@ -93,16 +76,14 @@ Put the output in `JWT_SECRET`. Use a different value for production. Never shar
 
 ---
 
-## 5. Local env file
+## 4. Local env file
 
 1. Copy `server/.env.example` to `server/.env`.
 2. Fill every value:
 
 ```env
 MONGODB_URI=mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/sift?retryWrites=true&w=majority
-JWT_SECRET=<random hex from step 4>
-GOOGLE_CLIENT_ID=<from step 3>
-GOOGLE_CLIENT_SECRET=<from step 3>
+JWT_SECRET=<random hex from step 3>
 CLIENT_URL=http://localhost:5173
 UPSTASH_REDIS_REST_URL=<from step 2>
 UPSTASH_REDIS_REST_TOKEN=<from step 2>
@@ -114,7 +95,7 @@ PORT=3001
 
 ---
 
-## 6. Vercel env vars (for deploy)
+## 5. Vercel env vars (for deploy)
 
 Add these in **Vercel project** > **Settings** > **Environment Variables**:
 
@@ -122,19 +103,14 @@ Add these in **Vercel project** > **Settings** > **Environment Variables**:
 | --- | --- |
 | `MONGODB_URI` | Production connection string (same DB is fine) |
 | `JWT_SECRET` | New random string, different from local |
-| `GOOGLE_CLIENT_ID` | Same Google client ID |
-| `GOOGLE_CLIENT_SECRET` | Same Google secret |
 | `CLIENT_URL` | `https://<your-domain>` |
 | `UPSTASH_REDIS_REST_URL` | Same Upstash URL |
 | `UPSTASH_REDIS_REST_TOKEN` | Same Upstash token |
 
-After deploy, add the production redirect URI in Google Cloud (step 3.5).
-
 ---
 
-## 7. Check that keys work
+## 6. Check that keys work
 
 - Health: start the server and open `http://localhost:3001/api/health`. It should return OK.
 - Database: signup should create a user and a **Learning** playlist in Atlas.
 - Rate limit: send more than 10 login requests in a minute. The API should return `429`.
-- Google login: sign in with a test user Gmail. It should redirect back to the app.

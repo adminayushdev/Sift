@@ -1,8 +1,8 @@
 # PRD: Sift v2
 
 **Status:** Confirmed
-**Version:** 1.1
-**Last Updated:** 2026-12-15
+**Version:** 1.2
+**Last Updated:** 2026-12-17
 
 ## 1. Overview
 
@@ -26,7 +26,7 @@
 ## 4. MVP Scope
 
 ### In Scope
-- Account: signup, login with email + password, login with Google, logout. Each user has private data.
+- Account: signup, login with email + password, logout. Each user has private data.
 - Library: add YouTube link, auto fetch title and thumbnail. Home shows all videos in one flat list. Live search and delete video.
 - Progress: mark video watched / unwatched, auto-complete at 95%.
 - Playlists: create, rename, delete. Add a video to a playlist (optional at add time). One video can be in many playlists. View videos inside a playlist and remove a video from it. A default playlist named **Learning** holds every video that is not added to any other playlist. Learning cannot be deleted.
@@ -35,6 +35,7 @@
 - PWA: installable on phone, offline app shell, fullscreen native feel.
 
 ### Out of Scope
+- Google login (planned for later).
 - Sharing a library or playlist with other people.
 - Social features (friends, comments, follows).
 - Offline video download.
@@ -50,8 +51,8 @@
 
 ### Feature 1: Account & Auth
 - **Description:** Users create an account and log in. Data belongs to one user only.
-- **User Actions:** Sign up with email + password. Log in with email + password or Google. Log out.
-- **Expected Behavior:** On signup, the default playlist **Learning** is created automatically. Password is hashed with bcrypt. Login sets a JWT in an httpOnly cookie. Every API request checks the JWT. A user sees only their own data. Google login uses a redirect flow, not a popup, so it works in an installed PWA on iOS.
+- **User Actions:** Sign up with email + password. Log in with email + password. Log out.
+- **Expected Behavior:** On signup, the default playlist **Learning** is created automatically. Password is hashed with bcrypt. Login sets a JWT in an httpOnly cookie. Every API request checks the JWT. A user sees only their own data.
 - **Acceptance Criteria:** A new user can sign up and log in. Wrong password is rejected. A user cannot see another user's data. Logout clears the session.
 
 ### Feature 2: Library (Video List)
@@ -92,7 +93,7 @@
 
 ## 6. User Flow
 
-1. User opens the app and signs up (or logs in with Google).
+1. User opens the app and signs up (or logs in with email + password).
 2. User pastes a YouTube link; title and thumbnail appear.
 3. User optionally picks a playlist and saves. If no playlist is picked, the video goes to **Learning**.
 4. User opens the video; the distraction-free player starts.
@@ -128,7 +129,7 @@
 - **Frontend:** React 19 + Vite + JavaScript + Tailwind CSS, deployed on Vercel. Libraries: React Router, lucide-react, and `fetch` for API calls.
 - **Backend:** **Serverless functions on Vercel** (free Hobby plan), written with **Hono** instead of a long-running Node + Express server. No server sleeps and no keep-alive is needed. Free Hobby limits: 1M function calls/month, 4 CPU-hours, 300s max per call. No credit card needed. Note: Hobby is for personal/non-commercial use.
 - **Database:** MongoDB Atlas (free M0) with Mongoose. Collections: `users`, `videos`, `playlists`, `notes`. In serverless, the Mongoose connection is cached across function calls so connections are not exhausted.
-- **Auth:** bcrypt + JWT (httpOnly cookie). Google login uses the OAuth redirect flow and needs a Google Cloud OAuth setup.
+- **Auth:** bcrypt + JWT (httpOnly cookie). Google login is out of scope for MVP.
 - **YouTube data:** oEmbed for title and thumbnail (no API key). YouTube IFrame Player API for playback.
 - **PWA:** vite-plugin-pwa (Workbox).
 - **Structure:** Separate `client/` and `server/` folders in one repo and one Vercel project, served on the same domain. Vercel rewrites send `/api/*` to the Hono serverless functions in `server/`; all other paths serve the React app from `client/`. The cookie is same-site, so it works without cross-site cookie settings. Each folder has its own `.gitignore`.
@@ -149,5 +150,5 @@
 ## 12. Release Scope
 
 - **MVP deliverables:** All in-scope features above (auth, library, progress, playlists, player, notes, PWA).
-- **Testing requirements:** Manual test of signup, login (both methods), add video, playlist CRUD, progress save/resume, and notes.
-- **Production launch requirements:** MongoDB Atlas cluster with allowlist. Upstash Redis database created for rate limiting. Google OAuth client set up. Env vars set on the Vercel project: client needs `VITE_API_URL` (same-origin `/api`, so it can be empty); server needs `MONGODB_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CLIENT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. Frontend and backend deployed on the same domain and connected.
+- **Testing requirements:** Manual test of signup, email login, add video, playlist CRUD, progress save/resume, and notes.
+- **Production launch requirements:** MongoDB Atlas cluster with allowlist. Upstash Redis database created for rate limiting. Env vars set on the Vercel project: client needs `VITE_API_URL` (same-origin `/api`, so it can be empty); server needs `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. Frontend and backend deployed on the same domain and connected.

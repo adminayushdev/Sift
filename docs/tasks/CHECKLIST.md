@@ -2,18 +2,24 @@
 
 Phase-wise build plan from `docs/PRD.md`. Mark each item `[x]` when done and tested.
 
+Out of scope for MVP: Google login.
+
+## Current Status (2026-12-17)
+
+- Phase 0 is done: local `.env` is set, MongoDB and Upstash connect, server loads env and checks it on start, `/api/health` returns 200. Vercel env vars are pending deploy.
+- Google login is removed from MVP docs, env and setup steps.
+- Next: Phase 1 (Mongoose models and env validation on start), then Phase 2 (email + password auth and `Login.jsx`).
+
 ## Phase 0: Keys and env
 
 Guide: `docs/plans/KEYS_SETUP.md`
 
-- [ ] Create MongoDB Atlas free cluster and database user
-- [ ] Allow network access and copy `MONGODB_URI` (DB name `sift`)
-- [ ] Create Upstash Redis database and copy URL + token
-- [ ] Create Google Cloud project and OAuth client
-- [ ] Add local redirect URI `http://localhost:3001/api/auth/google/callback`
-- [ ] Generate `JWT_SECRET`
-- [ ] Create `server/.env` from `server/.env.example` and fill all values
-- [ ] Start server and check `GET /api/health`
+- [x] Create MongoDB Atlas free cluster and database user
+- [x] Allow network access and copy `MONGODB_URI` (DB name `sift`)
+- [x] Create Upstash Redis database and copy URL + token
+- [x] Generate `JWT_SECRET`
+- [x] Create `server/.env` from `server/.env.example` and fill all values
+- [x] Start server and check `GET /api/health`
 - [ ] Add Vercel env vars before deploy
 
 ## Phase 1: Backend foundation
@@ -24,7 +30,7 @@ Guide: `docs/plans/KEYS_SETUP.md`
 - [ ] Auth middleware: read JWT from httpOnly cookie, set `user` on request
 - [ ] Apply rate limit: 100/min general routes, 10/min auth routes
 - [ ] Apply central error handler on all routes (shape `{ error: { code, message } }`)
-- [ ] Validate env vars on server start
+- [x] Validate env vars on server start
 
 ## Phase 2: Account and auth
 
@@ -33,12 +39,11 @@ Guide: `docs/plans/KEYS_SETUP.md`
 - [ ] `POST /api/auth/login` (email + password) sets httpOnly JWT cookie
 - [ ] `POST /api/auth/logout` clears the cookie
 - [ ] `GET /api/auth/me` returns current user
-- [ ] Google OAuth redirect flow: start and callback routes
 - [ ] All user data queries filter by current user
-- [ ] `Login.jsx`: signup form, login form, Google button, error and loading states
+- [ ] `Login.jsx`: signup form, login form, error and loading states
 - [ ] `api.js`: send cookies with every request (`credentials: 'include'`)
 - [ ] App header: show user or logout button
-- [ ] Test: signup, login, wrong password rejected, logout, Google login
+- [ ] Test: signup, login, wrong password rejected, logout
 
 ## Phase 3: Library
 
@@ -102,12 +107,11 @@ Guide: `docs/plans/KEYS_SETUP.md`
 
 ## Phase 8: Final test and deploy
 
-- [ ] Manual test: signup, email login, Google login, logout
+- [ ] Manual test: signup, email login, logout
 - [ ] Manual test: add video, playlist CRUD, progress/resume, notes
 - [ ] Manual test: same account on two devices shows same data
 - [ ] Check error shapes: 400, 401, 403, 404, 429, 500
 - [ ] Confirm `.env`, keys and secrets are not in git
 - [ ] Deploy on Vercel with env vars
-- [ ] Add production Google redirect URI
 - [ ] Check `GET /api/health` on production domain
 - [ ] Run full manual test on production

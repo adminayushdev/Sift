@@ -7,8 +7,8 @@ Goal: Create the project structure only (no features yet). App builds and runs l
 - `package.json` (workspace scripts: `dev`, `build` for client; install helpers)
 - `.gitignore`
 - `vercel.json` (rewrites: `/api/*` -> server function, rest -> `client/dist`)
-- `docs/PRD.md`, `docs/SCAFFOLD_PLAN.md`
-- No `client/` or `server/` exists yet.
+- `docs/PRD.md`, `docs/plans/SCAFFOLD_PLAN.md`
+- `client/` and `server/` created as described below (scaffold done).
 
 ## 2. `server/` (Hono serverless)
 
@@ -20,7 +20,7 @@ Files:
 - `src/lib/env.js` — reads and checks env vars
 - `src/middleware/error.js` — central error handler, JSON shape `{ error: { code, message } }`
 - `src/middleware/auth.js` — JWT cookie check (stub for now)
-- `src/middleware/rateLimit.js` — Upstash rate limit (100/min general, 10/min auth)
+- `src/middleware/ratelimit.js` — Upstash rate limit (100/min general, 10/min auth)
 - `src/routes/health.js` — `GET /api/health`
 - `.env.example`
 - `.gitignore`
@@ -52,4 +52,4 @@ No auth, data, or player logic in this step.
 ## 5. Out of scope for scaffold
 
 - Auth routes, MongoDB models, video/playlist/note features.
-- Deploying. Needs user's accounts and keys first (MongoDB, Upstash, Google OAuth, Vercel).
+- Deploying. Needs user's accounts and keys first (MongoDB, Upstash, Vercel).

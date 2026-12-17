@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
-import { rateLimit } from './middleware/rateLimit.js';
+import { rateLimit } from './middleware/ratelimit.js';
 import health from './routes/health.js';
 
 const app = new Hono();
