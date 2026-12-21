@@ -14,14 +14,17 @@ Out of scope for MVP: Google login.
 - **Status:** `[ ]` = not done, `[x]` = done and tested.
 - **Tests:** server tests use Vitest in `server/test/*.test.js`. Client tests use Vitest in `client/src/**/*.test.jsx`. Run all with `npm test`. Real viewport and visual checks use the browser (`agent-browser`).
 
-## Current Status (2026-12-17)
+## Current Status (2026-12-21)
 
 - Phase 0 local items are verified (2026-12-17): `server/.env` has all required keys and values (`MONGODB_URI` uses DB `sift`, `JWT_SECRET` is 64 chars, `CLIENT_URL=http://localhost:5173`, `PORT=3001`), MongoDB connect succeeds, Upstash Redis `ping` returns `PONG`, client at `http://localhost:5173` returns 200, and `GET /api/health` returns 200 `{"status":"ok"}`. Vercel env vars are still pending deploy.
 - **Stage 1 (Backend foundation) is done and tested (2026-12-17).** Models `User`, `Video`, `Playlist`, `Note` are in `server/src/models/`. `requireAuth` now rejects a token with no `userId`. Server Vitest suite: 39 tests pass. `npm --prefix server run check` passes. Live checks: `/api/health` 200, 11th `/api/auth/*` request in a minute returns 429 `RATE_LIMITED`, `connectDb()` pings Atlas `sift` DB.
 - **Stage 2 (Mobile gate and shell, M1) is done and tested (2026-12-17).** `useIsMobile`, `ComingSoonModal`, `AppHeader`, `BottomNav`, `@theme` tokens, and the gate in `App.jsx` are in place. Client Vitest suite: 18 tests pass. `npm run build` passes. Browser checks with `agent-browser`: 390x844 shows the app with 54px nav targets and no horizontal scroll; 768x1024 and 1440x900 show the modal, lock body scroll, keep focus inside the dialog, and hide the app (`inert`, `aria-hidden`); live resize switches both ways.
-- No feature routes exist yet (auth, videos, playlists, notes). Client pages are still placeholders.
+- **Stage 3 (Auth API) is done and tested (2026-12-21).** `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me` are live in `server/src/routes/auth.js`. Server Vitest suite: 56 tests pass (17 new in `server/test/auth-routes.test.js`, DB models mocked). `npm --prefix server run check` passes. Live curl checks pass: signup 201 (httpOnly token cookie, Learning playlist created), duplicate email 400 `EMAIL_TAKEN`, login 200, wrong password 401, me 200 with cookie and 401 without, logout 200 (cookie cleared), bad JSON 400 `INVALID_JSON`. The test user was deleted from Atlas after the check.
+- **Auth UI is done and tested (2026-12-21): M2.2, M3.1, M3.2, M3.3.** `AuthContext` (`client/src/lib/auth.jsx`), Login/Signup page with tabs, field errors, server error banner, loading state, and redirect; protected routes; header shows user initial and a logout button. Client Vitest suite: 34 tests pass. `npm run build` passes. Headed browser (agent-browser, 390x844 and 320x568): logged-out `/` goes to `/login`; empty and short-password errors show inline; signup lands on Library; reload keeps the session; Account page shows email and logout; wrong password shows the banner; login lands on Library; no horizontal scroll; all visible buttons/links are at least 44px tall; no console errors. Test user was removed from Atlas.
+- **Stage 4 (Library API) is done and tested (2026-12-21).** `GET /api/videos`, `POST /api/videos`, `PATCH /api/videos/:id/watch`, and `DELETE /api/videos/:id` are live in `server/src/routes/videos.js`; URL parsing and oEmbed live in `server/src/lib/youtube.js`. All queries filter by the current user (P2.6 applied here). Server Vitest suite: 93 tests pass (22 in `youtube.test.js`, 15 in `videos.test.js`, DB models and oEmbed mocked). `npm --prefix server run check` passes. Live curl checks pass: add valid link 201 with real oEmbed title/thumbnail and Learning playlist id; invalid link 400 `INVALID_YOUTUBE_URL`; unavailable video 400 `VIDEO_UNAVAILABLE`; list 200; watch toggle persists in list; no auth 401; delete 200 and list empty. Test users and their data were deleted from Atlas. Re-verified (2026-12-21): server 93 tests pass, client 34 tests pass, `npm --prefix server run check` passes, `npm run build` passes.
+- No playlist or note routes exist yet. `Library`, `Playlists`, and `Player` pages are still placeholders.
 - `docs/tasks/PHASE_1_TASKS.md` was removed from this repo; the task list now lives in this file.
-- Next task: **M2.1** (Stage 5, P1) or **P2.1** (Stage 3, P1).
+- Next task: **M2.1** (Stage 5, P1), then M3.4-M3.6 (wire Library UI to `/api/videos`).
 
 ## Stage 0: Keys and env [DONE]
 
@@ -46,7 +49,7 @@ Goal: models, auth guard, error shape and rate limit ready for all routes.
 - [x] P1.6 `requireAuth`: read `token` httpOnly cookie, verify JWT, set `c.set('userId', ...)`; missing, bad, expired, or `sub`-less token returns 401 `UNAUTHORIZED`
 - [x] P1.7 Apply rate limit: 100/min general routes, 10/min `/api/auth/*`; live curl shows 429 `RATE_LIMITED` on the 11th request
 - [x] P1.8 Apply central error handler and 404 handler; tests cover AppError shape, 404 shape, and hidden message in production
-- [ ] P1.9 Call `connectDb()` before DB work in every route that touches MongoDB (no DB route exists yet; apply in Stage 3+). `connectDb()` itself verified against Atlas `sift` DB.
+- [x] P1.9 Call `connectDb()` before DB work in every route that touches MongoDB (`await connectDb()` is called in `routes/auth.js` and `routes/videos.js` before each DB call). `connectDb()` itself verified against Atlas `sift` DB.
 - [x] P1.10 Verify: `npm --prefix server test` passes (39 tests); `npm --prefix server run check` passes; curl `/api/health` returns 200; bad auth returns 401; too many requests returns 429
 - [x] P1.11 Update `AGENTS.md` API table if any route path changes (no route path changed in Stage 1)
 
@@ -67,32 +70,32 @@ Goal: phone users see the app; tablet/desktop users see the modal. Can run in pa
 
 Needs Stage 1.
 
-- [ ] P2.1 `POST /api/auth/signup`: validate email + password (zod), hash with bcrypt, create user, create default playlist **Learning**
-- [ ] P2.2 Signup sets httpOnly JWT cookie (sameSite lax, secure in production, maxAge)
-- [ ] P2.3 `POST /api/auth/login`: check email + password, reject wrong password with 401, set cookie
-- [ ] P2.4 `POST /api/auth/logout`: clear cookie
-- [ ] P2.5 `GET /api/auth/me`: return current user with `requireAuth`; 401 when logged out
-- [ ] P2.6 Every user data query filters by current user; helper or query pattern applied everywhere
-- [ ] P2.7 Verify with curl: signup, duplicate email 400, login, wrong password 401, me, logout, bad JSON 400
+- [x] P2.1 `POST /api/auth/signup`: validate email + password (zod), hash with bcrypt, create user, create default playlist **Learning**
+- [x] P2.2 Signup sets httpOnly JWT cookie (sameSite lax, secure in production, maxAge)
+- [x] P2.3 `POST /api/auth/login`: check email + password, reject wrong password with 401, set cookie
+- [x] P2.4 `POST /api/auth/logout`: clear cookie
+- [x] P2.5 `GET /api/auth/me`: return current user with `requireAuth`; 401 when logged out
+- [x] P2.6 Every user data query filters by current user; helper or query pattern applied everywhere (applied in auth and video routes; tests cover cross-user 404 and list filtering)
+- [x] P2.7 Verify with curl: signup, duplicate email 400, login, wrong password 401, me, logout, bad JSON 400
 
 ## Stage 4: Library API (PRD Phase 3 backend) [BE]
 
 Needs Stage 3.
 
-- [ ] P3.1 Parse YouTube link: accept `watch?v=`, `youtu.be/`, `shorts/`, `embed/`; reject non-YouTube or bad links with 400
-- [ ] P3.2 `POST /api/videos`: fetch title + thumbnail from YouTube oEmbed; if oEmbed fails, return clear error and do not save
-- [ ] P3.3 Optional `playlistId` on add; if empty, add to **Learning**
-- [ ] P3.4 `GET /api/videos`: flat list for current user, newest first, with playlist links if needed by UI
-- [ ] P3.5 `PATCH /api/videos/:id/watch`: toggle watched / unwatched; only own videos; 404 otherwise
-- [ ] P3.6 `DELETE /api/videos/:id`: delete video, its notes, and its links in all playlists
-- [ ] P3.7 Verify with curl: valid link saved with correct title/thumbnail, bad link rejected, search data returns, delete cleans notes and links, toggle persists after reload
+- [x] P3.1 Parse YouTube link: accept `watch?v=`, `youtu.be/`, `shorts/`, `embed/`; reject non-YouTube or bad links with 400
+- [x] P3.2 `POST /api/videos`: fetch title + thumbnail from YouTube oEmbed; if oEmbed fails, return clear error and do not save
+- [x] P3.3 Optional `playlistId` on add; if empty, add to **Learning**
+- [x] P3.4 `GET /api/videos`: flat list for current user, newest first, with playlist links if needed by UI
+- [x] P3.5 `PATCH /api/videos/:id/watch`: toggle watched / unwatched; only own videos; 404 otherwise
+- [x] P3.6 `DELETE /api/videos/:id`: delete video, its notes, and its links in all playlists
+- [x] P3.7 Verify with curl: valid link saved with correct title/thumbnail, bad link rejected, search data returns, delete cleans notes and links, toggle persists after reload
 
 ## Stage 5: Mobile page skeletons (M2, P1) [FE]
 
 Needs Stage 2. No API calls in this stage. Use local static data only.
 
 - [ ] M2.1 Shared components: `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`
-- [ ] M2.2 Login layout: brand mark, Log in / Sign up tabs, email and password fields, submit loading state, inline errors, switch link
+- [x] M2.2 Login layout: brand mark, Log in / Sign up tabs, email and password fields, submit loading state, inline errors, switch link
 - [ ] M2.3 Library layout: sticky title + search + Add video button, add video bottom sheet shell with playlist picker
 - [ ] M2.4 `VideoCard`: 16:9 thumbnail, 2-line title, playlist chips, watched toggle and style, overflow menu with Delete confirm
 - [ ] M2.5 Library states: 3 skeleton cards, empty state, no search results, error banner with Retry
@@ -105,9 +108,9 @@ Needs Stage 2. No API calls in this stage. Use local static data only.
 
 Needs Stage 3, Stage 4 and Stage 5.
 
-- [ ] M3.1 `AuthContext` (`client/src/lib/auth.jsx`): user, loading, login, signup, logout, refresh; calls `/api/auth/me` on load
-- [ ] M3.2 Login page wired to signup and login API: loading, field errors, server error banner, redirect to `/` on success, return to previous page
-- [ ] M3.3 Protected routes: logged-out users go to `/login`; header shows user initial and logout action
+- [x] M3.1 `AuthContext` (`client/src/lib/auth.jsx`): user, loading, login, signup, logout, refresh; calls `/api/auth/me` on load
+- [x] M3.2 Login page wired to signup and login API: loading, field errors, server error banner, redirect to `/` on success, return to previous page
+- [x] M3.3 Protected routes: logged-out users go to `/login`; header shows user initial and logout action
 - [ ] M3.4 Library list wired to `GET /api/videos` with loading, empty, and error states
 - [ ] M3.5 Add video sheet wired to `POST /api/videos` and playlist picker (default Learning); show oEmbed error inline and keep sheet open
 - [ ] M3.6 Live title search, watched toggle (`PATCH /api/videos/:id/watch`), delete with confirm (`DELETE /api/videos/:id`)

@@ -3,45 +3,68 @@ import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import App from './App.jsx';
 import { setMobile } from './test/matchMedia.js';
+import { mockFetch } from './test/fetch.js';
 
-function renderApp() {
+const USER = { id: 'u1', email: 'ana@example.com' };
+const LOGGED_IN = { 'GET /auth/me': { status: 200, body: { user: USER } } };
+const LOGGED_OUT = {
+  'GET /auth/me': {
+    status: 401,
+    body: { error: { code: 'UNAUTHORIZED', message: 'Please log in' } },
+  },
+};
+
+function renderApp(initial = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initial]}>
       <App />
     </MemoryRouter>,
   );
 }
 
 describe('App gate', () => {
-  it('shows the app and no modal on phone width', () => {
+  it('shows the app and no modal on phone width', async () => {
     setMobile(true);
+    mockFetch(LOGGED_IN);
     renderApp();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Library' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeTruthy();
     expect(screen.getByText('Sift')).toBeTruthy();
     expect(document.querySelector('[inert]')).toBeNull();
   });
 
-  it('shows the modal and hides the app from screen readers on desktop width', () => {
+  it('shows the modal and hides the app from screen readers on desktop width', async () => {
     setMobile(false);
+    mockFetch(LOGGED_IN);
     renderApp();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Library' })).toBeNull();
     expect(document.querySelector('[inert]')).toBeTruthy();
+    await act(async () => {});
   });
 
-  it('switches live when the viewport width changes', () => {
+  it('switches live when the viewport width changes', async () => {
     setMobile(false);
+    mockFetch(LOGGED_IN);
     renderApp();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Library' })).toBeNull();
 
     act(() => setMobile(true));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Library' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeTruthy();
 
     act(() => setMobile(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Library' })).toBeNull();
+    await act(async () => {});
+  });
+
+  it('sends logged-out users from a protected page to the login form', async () => {
+    setMobile(true);
+    mockFetch(LOGGED_OUT);
+    renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Welcome to Sift' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Library' })).toBeNull();
   });
 });
