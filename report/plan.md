@@ -1,6 +1,6 @@
 # Sift Mobile-First UI Plan
 
-Status: In progress (2026-12-21: backend Stages 1-4, M1 shell, and auth UI M2.2/M3.1-M3.3 done; next is M2.1 page skeletons and M3.4-M3.6 Library wiring)
+Status: In progress (2026-12-22: backend Stages 1-4, M1 shell, auth UI M2.2/M3.1-M3.3, and Stage 5 page skeletons M2.1/M2.3-M2.9 done; next is M3.4-M3.6 Library wiring)
 Date: 2026-12-17
 Scope: Frontend only (`client/`). Backend routes and data model follow `docs/PRD.md`.
 
@@ -40,6 +40,7 @@ main.jsx
          │  ├─ /            → Library
          │  ├─ /login       → Login
          │  ├─ /playlists   → Playlists
+         │  ├─ /playlists/:id → PlaylistDetail
          │  └─ /watch/:videoId → Player
          └─ BottomNav             // hidden on /watch/:videoId and /login
 ```
@@ -60,6 +61,7 @@ client/src/
 ├─ lib/
 │  ├─ api.js                    // existing fetch helper
 │  ├─ auth.jsx                  // AuthContext: user, loading, login, signup, logout, refresh
+│  ├─ sampleData.js             // local static data for Stage 5 skeletons (no API calls)
 │  └─ useIsMobile.js            // matchMedia hook
 ├─ components/
 │  ├─ ComingSoonModal.jsx       // non-mobile overlay
@@ -77,11 +79,13 @@ client/src/
    ├─ Login.jsx
    ├─ Library.jsx
    ├─ Playlists.jsx
+   ├─ PlaylistDetail.jsx
    └─ Player.jsx
 ```
 
 - Built in M1: `App.jsx`, `index.css`, `lib/useIsMobile.js`, `components/ComingSoonModal.jsx`, `components/AppHeader.jsx`, `components/BottomNav.jsx`.
-- Built in M3.1-M3.3: `lib/auth.jsx`, `pages/Login.jsx`, protected routes in `App.jsx`, account/logout in `components/AppHeader.jsx`. The other components and page layouts are planned for M2+.
+- Built in M3.1-M3.3: `lib/auth.jsx`, `pages/Login.jsx`, protected routes in `App.jsx`, account/logout in `components/AppHeader.jsx`.
+- Built in Stage 5 (M2.1, M2.3-M2.9): shared components `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`, `VideoCard`; mobile layouts for `Library`, `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` with local sample data in `lib/sampleData.js`. No API calls yet.
 - Keep components small and local. Add a component only when two pages use it or the page gets hard to read.
 - No new runtime dependencies. Use React, React Router, Tailwind CSS v4, and `lucide-react`, as the PRD states. Test-only devDependencies (Vitest, jsdom, Testing Library) are allowed for client tests.
 
@@ -178,7 +182,7 @@ Define tokens in `client/src/index.css` instead of scattering hex values:
 
 ## 5. Implementation Phases
 
-Status: Phase 1 (mobile gate and shell) is done. Phase 2 login/auth UI is done; the rest of Phase 2 (Library, video cards) and Phase 3-5 are still open. See `report/CHECKLIST.md`.
+Status: Phase 1 (mobile gate and shell), Phase 2 login/auth UI (M2.2, M3.1-M3.3), and the mobile page skeletons (Stage 5, M2.1/M2.3-M2.9) are done and re-verified on 2026-12-22 (server 93/93, client 86/86, build passes). Next is connecting the backend: Library wiring (M3.4-M3.6). See `report/CHECKLIST.md`.
 
 1. **Mobile gate and shell**
    - Add `useIsMobile`, `ComingSoonModal`, `BottomNav`, `AppHeader`.

@@ -55,6 +55,11 @@
     touch-action: manipulation;
   }
 
+  input[type='search']::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -22,9 +22,10 @@ Out of scope for MVP: Google login.
 - **Stage 3 (Auth API) is done and tested (2026-12-21).** `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me` are live in `server/src/routes/auth.js`. Server Vitest suite: 56 tests pass (17 new in `server/test/auth-routes.test.js`, DB models mocked). `npm --prefix server run check` passes. Live curl checks pass: signup 201 (httpOnly token cookie, Learning playlist created), duplicate email 400 `EMAIL_TAKEN`, login 200, wrong password 401, me 200 with cookie and 401 without, logout 200 (cookie cleared), bad JSON 400 `INVALID_JSON`. The test user was deleted from Atlas after the check.
 - **Auth UI is done and tested (2026-12-21): M2.2, M3.1, M3.2, M3.3.** `AuthContext` (`client/src/lib/auth.jsx`), Login/Signup page with tabs, field errors, server error banner, loading state, and redirect; protected routes; header shows user initial and a logout button. Client Vitest suite: 34 tests pass. `npm run build` passes. Headed browser (agent-browser, 390x844 and 320x568): logged-out `/` goes to `/login`; empty and short-password errors show inline; signup lands on Library; reload keeps the session; Account page shows email and logout; wrong password shows the banner; login lands on Library; no horizontal scroll; all visible buttons/links are at least 44px tall; no console errors. Test user was removed from Atlas.
 - **Stage 4 (Library API) is done and tested (2026-12-21).** `GET /api/videos`, `POST /api/videos`, `PATCH /api/videos/:id/watch`, and `DELETE /api/videos/:id` are live in `server/src/routes/videos.js`; URL parsing and oEmbed live in `server/src/lib/youtube.js`. All queries filter by the current user (P2.6 applied here). Server Vitest suite: 93 tests pass (22 in `youtube.test.js`, 15 in `videos.test.js`, DB models and oEmbed mocked). `npm --prefix server run check` passes. Live curl checks pass: add valid link 201 with real oEmbed title/thumbnail and Learning playlist id; invalid link 400 `INVALID_YOUTUBE_URL`; unavailable video 400 `VIDEO_UNAVAILABLE`; list 200; watch toggle persists in list; no auth 401; delete 200 and list empty. Test users and their data were deleted from Atlas. Re-verified (2026-12-21): server 93 tests pass, client 34 tests pass, `npm --prefix server run check` passes, `npm run build` passes.
-- No playlist or note routes exist yet. `Library`, `Playlists`, and `Player` pages are still placeholders.
+- **Stage 5 (Mobile page skeletons) is done and tested (2026-12-22): M2.1, M2.2, M2.3-M2.9.** Shared components `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`, and `VideoCard` are in `client/src/components/`. Mobile layouts with local sample data (`client/src/lib/sampleData.js`, no API calls) are in `Library.jsx`, `Playlists.jsx`, `PlaylistDetail.jsx` (route `/playlists/:id`), and `Player.jsx`. Client Vitest suite: 86 tests pass (19 files). `npm run build` passes. Browser checks with `agent-browser` at 390x844 and 320x568: no horizontal scroll, touch targets at least 44px, no clipped text, bottom nav on Library and Playlists and hidden on Player, add video/New playlist/Rename/Delete/Remove sheets open and close (button, backdrop, Escape), search shows the no-results state, Learning detail shows the warning text and no delete action. Test user was removed from Atlas. Re-verified step by step (2026-12-22): every server test file passes on its own (`auth` 8, `auth-routes` 17, `error` 4, `health` 1, `models` 24, `ratelimit` 2, `videos` 15, `youtube` 22 = 93 tests); every client test file passes on its own (19 files = 86 tests: `App` 5, `AppHeader` 3, `BottomNav` 5, `ComingSoonModal` 4, `EmptyState` 1, `ErrorBanner` 2, `PageHeader` 2, `ProgressBar` 2, `Sheet` 4, `SkeletonCard` 1, `Spinner` 2, `VideoCard` 7, `auth` 6, `useIsMobile` 4, `Library` 8, `Login` 8, `Player` 9, `PlaylistDetail` 7, `Playlists` 6); full `npm test` exit 0 (server 93/93, client 86/86); `npm --prefix server run check` exit 0; `npm run build` exit 0.
+- No playlist or note routes exist yet. Client pages use local sample data until Stage 6+ wiring.
 - `docs/tasks/PHASE_1_TASKS.md` was removed from this repo; the task list now lives in this file.
-- Next task: **M2.1** (Stage 5, P1), then M3.4-M3.6 (wire Library UI to `/api/videos`).
+- Next task: **M3.4** (Stage 6, P1): wire the Library list to `GET /api/videos`, then M3.5-M3.8.
 
 ## Stage 0: Keys and env [DONE]
 
@@ -94,15 +95,15 @@ Needs Stage 3.
 
 Needs Stage 2. No API calls in this stage. Use local static data only.
 
-- [ ] M2.1 Shared components: `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`
+- [x] M2.1 Shared components: `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`
 - [x] M2.2 Login layout: brand mark, Log in / Sign up tabs, email and password fields, submit loading state, inline errors, switch link
-- [ ] M2.3 Library layout: sticky title + search + Add video button, add video bottom sheet shell with playlist picker
-- [ ] M2.4 `VideoCard`: 16:9 thumbnail, 2-line title, playlist chips, watched toggle and style, overflow menu with Delete confirm
-- [ ] M2.5 Library states: 3 skeleton cards, empty state, no search results, error banner with Retry
-- [ ] M2.6 Playlists list layout: name, video count, chevron, Learning lock badge, New playlist sheet
-- [ ] M2.7 Playlist detail page `/playlists/:id`: back bar, name, rename/delete actions, video list with remove action, Learning warning text
-- [ ] M2.8 Player layout: back bar with title, 16:9 player placeholder, progress bar, watched toggle, notes section with empty state and note composer
-- [ ] M2.9 Verify at 390x844 and 320x568: bottom nav, sheets open and close, touch targets 44px, no clipped text, no horizontal scroll
+- [x] M2.3 Library layout: sticky title + search + Add video button, add video bottom sheet shell with playlist picker
+- [x] M2.4 `VideoCard`: 16:9 thumbnail, 2-line title, playlist chips, watched toggle and style, overflow menu with Delete confirm
+- [x] M2.5 Library states: 3 skeleton cards, empty state, no search results, error banner with Retry
+- [x] M2.6 Playlists list layout: name, video count, chevron, Learning lock badge, New playlist sheet
+- [x] M2.7 Playlist detail page `/playlists/:id`: back bar, name, rename/delete actions, video list with remove action, Learning warning text
+- [x] M2.8 Player layout: back bar with title, 16:9 player placeholder, progress bar, watched toggle, notes section with empty state and note composer
+- [x] M2.9 Verify at 390x844 and 320x568: bottom nav, sheets open and close, touch targets 44px, no clipped text, no horizontal scroll
 
 ## Stage 6: Connect auth and Library UI (PRD Phase 2+3 frontend / M3, P1) [FE]
 

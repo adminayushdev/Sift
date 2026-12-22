@@ -4,7 +4,7 @@
 
 Sift is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, save progress, and write timestamped notes. It is a mobile-first PWA built with React 19 (Vite, JavaScript, Tailwind CSS v4) in `client/` and Hono on Vercel serverless functions in `server/`. Data lives in MongoDB Atlas (Mongoose) and rate limits use Upstash Redis.
 
-Stage 1 (backend foundation), Stage 2 (mobile gate and shell, M1), Stage 3 (auth API), and Stage 4 (Library API) are done. The auth UI is wired too (M2.2, M3.1-M3.3): `AuthContext` in `client/src/lib/auth.jsx`, working Login/Signup page, protected routes, and header account/logout. Routes: `/api/health`, `/api/auth/*` (signup, login, logout, me), and `/api/videos` (list, add, watch toggle, delete). Client pages `Library`, `Playlists`, and `Player` are still placeholders. Next tasks: M2.1/M2.3/M2.4/M2.5 (Stage 5 page skeletons) and M3.4-M3.6 (wire Library UI to `/api/videos`). Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
+Stage 1 (backend foundation), Stage 2 (mobile gate and shell, M1), Stage 3 (auth API), Stage 4 (Library API), and Stage 5 (mobile page skeletons, M2.1/M2.3-M2.9) are done. The auth UI is wired too (M2.2, M3.1-M3.3): `AuthContext` in `client/src/lib/auth.jsx`, working Login/Signup page, protected routes, and header account/logout. Routes: `/api/health`, `/api/auth/*` (signup, login, logout, me), and `/api/videos` (list, add, watch toggle, delete). Client pages `Library`, `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` have Stage 5 mobile layouts with local sample data (`client/src/lib/sampleData.js`) and no API calls yet. Next tasks: M3.4-M3.8 (Stage 6, wire Library UI to `/api/videos`). Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
 
 The app is mobile-only for now. Phone width (`< 768px`) gets the mobile UI. Tablet and desktop show a "Coming soon" modal (`ComingSoonModal`) and cannot use the app. Do not build desktop or tablet layouts until asked.
 
@@ -97,7 +97,7 @@ All routes are under `/api`.
 
 A video progress save route (for resume) is not in this table yet. Add it in task `P5.1` and update this table then.
 
-Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player).
+Client routes: `/` (Library), `/login`, `/playlists`, `/playlists/:id` (PlaylistDetail), `/watch/:videoId` (Player).
 
 ## Mobile UI conventions
 
@@ -113,7 +113,7 @@ Client routes: `/` (Library), `/login`, `/playlists`, `/watch/:videoId` (Player)
 
 - Server tests use Vitest. Put test files in `server/test/*.test.js`. Run them with `npm --prefix server test`. Current test files: `health.test.js`, `models.test.js`, `auth.test.js`, `auth-routes.test.js`, `youtube.test.js`, `videos.test.js`, `error.test.js`, `ratelimit.test.js` (rate limit tests use a local fallback, not live Upstash). Route tests mock the Mongoose models and `connectDb`, so they never write to Atlas; oEmbed fetches are stubbed.
 - Use Hono's `app.request(path, init)` to test routes without a running server.
-- Client tests use Vitest with jsdom and Testing Library. Put test files next to the code as `*.test.jsx` / `*.test.js`. Setup is in `client/src/test/setup.js`. Current test files: `App.test.jsx`, `components/ComingSoonModal.test.jsx`, `components/AppHeader.test.jsx`, `components/BottomNav.test.jsx`, `lib/useIsMobile.test.js`, `lib/auth.test.jsx`, `pages/Login.test.jsx`. Fetch mocks in component tests use the `mockFetch` helper in `client/src/test/fetch.js`.
+- Client tests use Vitest with jsdom and Testing Library. Put test files next to the code as `*.test.jsx` / `*.test.js`. Setup is in `client/src/test/setup.js`. Current test files: `App.test.jsx`, `components/AppHeader.test.jsx`, `components/BottomNav.test.jsx`, `components/ComingSoonModal.test.jsx`, `components/EmptyState.test.jsx`, `components/ErrorBanner.test.jsx`, `components/PageHeader.test.jsx`, `components/ProgressBar.test.jsx`, `components/Sheet.test.jsx`, `components/SkeletonCard.test.jsx`, `components/Spinner.test.jsx`, `components/VideoCard.test.jsx`, `lib/auth.test.jsx`, `lib/useIsMobile.test.js`, `pages/Library.test.jsx`, `pages/Login.test.jsx`, `pages/PlaylistDetail.test.jsx`, `pages/Playlists.test.jsx`, `pages/Player.test.jsx`. Fetch mocks in component tests use the `mockFetch` helper in `client/src/test/fetch.js`.
 - `window.matchMedia` is faked in `client/src/test/matchMedia.js`. Use `setMobile(true|false)` to change the viewport state live in tests; `resetMatchMedia()` runs before each test.
 - Write the test first, watch it fail, then write the code (TDD).
 - Test models without a database where possible (`doc.validate()`). Do not write test data to the real Atlas database.

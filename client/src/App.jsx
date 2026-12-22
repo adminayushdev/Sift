@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './lib/auth.jsx';
 import { useIsMobile } from './lib/useIsMobile.js';
 import Login from './pages/Login.jsx';
 import Library from './pages/Library.jsx';
+import PlaylistDetail from './pages/PlaylistDetail.jsx';
 import Playlists from './pages/Playlists.jsx';
 import Player from './pages/Player.jsx';
 
@@ -58,6 +59,14 @@ export default function App() {
               element={
                 <RequireAuth>
                   <Playlists />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/playlists/:id"
+              element={
+                <RequireAuth>
+                  <PlaylistDetail />
                 </RequireAuth>
               }
             />

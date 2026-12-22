@@ -67,4 +67,14 @@ describe('App gate', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome to Sift' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Library' })).toBeNull();
   });
+
+  it('shows a playlist detail page for a logged-in user', async () => {
+    setMobile(true);
+    mockFetch(LOGGED_IN);
+    renderApp('/playlists/learning');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Learning' })).toBeTruthy();
+    expect(
+      screen.getByText('Videos removed from Learning are deleted from your library.'),
+    ).toBeTruthy();
+  });
 });
