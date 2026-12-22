@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, ListVideo, Lock, Plus } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState.jsx';
@@ -6,22 +6,44 @@ import { ErrorBanner } from '../components/ErrorBanner.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
 import { Sheet } from '../components/Sheet.jsx';
 import { SkeletonCard } from '../components/SkeletonCard.jsx';
-import { SAMPLE_PLAYLISTS, SAMPLE_VIDEOS } from '../lib/sampleData.js';
+import { apiFetch } from '../lib/api.js';
 
-function NewPlaylistSheet({ open, onClose }) {
+function NewPlaylistSheet({ open, onClose, onCreate }) {
   const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  function close() {
+    if (submitting) {
+      return;
+    }
+    setError('');
+    onClose();
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('Playlist name is required');
+      return;
+    }
+    setError('');
+    setSubmitting(true);
+    try {
+      await onCreate?.(trimmed);
+      setName('');
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Could not create this playlist.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <Sheet open={open} onClose={onClose} title="New playlist">
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          setName('');
-          onClose();
-        }}
-        className="space-y-4"
-      >
+    <Sheet open={open} onClose={close} title="New playlist">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="playlist-name" className="block text-sm font-medium">
             Name
@@ -31,24 +53,34 @@ function NewPlaylistSheet({ open, onClose }) {
             name="name"
             type="text"
             autoComplete="off"
+            maxLength={60}
             value={name}
             onChange={(event) => setName(event.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'playlist-name-error' : undefined}
             className="mt-1.5 min-h-11 w-full rounded-control border border-border bg-surface px-3 text-base text-text outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
+          {error && (
+            <p id="playlist-name-error" role="alert" className="mt-1.5 text-sm text-danger">
+              {error}
+            </p>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={onClose}
-            className="min-h-11 rounded-control border border-border font-semibold"
+            onClick={close}
+            disabled={submitting}
+            className="min-h-11 rounded-control border border-border font-semibold disabled:opacity-60"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="min-h-11 rounded-control bg-accent font-semibold text-white"
+            disabled={submitting}
+            className="min-h-11 rounded-control bg-accent font-semibold text-white transition-colors disabled:opacity-60"
           >
-            Create playlist
+            {submitting ? 'Creating...' : 'Create playlist'}
           </button>
         </div>
       </form>
@@ -60,8 +92,8 @@ export function PlaylistsView({
   status = 'ready',
   error = '',
   playlists = [],
-  videos = [],
   onRetry,
+  onCreate,
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -116,9 +148,7 @@ export function PlaylistsView({
           ) : (
             <ul className="space-y-list">
               {playlists.map((playlist) => {
-                const count = videos.filter((video) =>
-                  (video.playlistIds || []).includes(playlist.id),
-                ).length;
+                const count = playlist.videoCount ?? 0;
                 return (
                   <li key={playlist.id}>
                     <Link
@@ -149,11 +179,52 @@ export function PlaylistsView({
         </div>
       )}
 
-      <NewPlaylistSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <NewPlaylistSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onCreate={onCreate}
+      />
     </section>
   );
 }
 
 export default function Playlists() {
-  return <PlaylistsView status="ready" playlists={SAMPLE_PLAYLISTS} videos={SAMPLE_VIDEOS} />;
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  const [playlists, setPlaylists] = useState([]);
+
+  const loadPlaylists = useCallback(async () => {
+    setStatus('loading');
+    setError('');
+    try {
+      const data = await apiFetch('/playlists');
+      setPlaylists(data.playlists || []);
+      setStatus('ready');
+    } catch (err) {
+      setError(err.message || 'Could not load your playlists.');
+      setStatus('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPlaylists();
+  }, [loadPlaylists]);
+
+  const handleCreate = async (name) => {
+    const data = await apiFetch('/playlists', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
+    setPlaylists((list) => [...list, data.playlist]);
+  };
+
+  return (
+    <PlaylistsView
+      status={status}
+      error={error}
+      playlists={playlists}
+      onRetry={loadPlaylists}
+      onCreate={handleCreate}
+    />
+  );
 }

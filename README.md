@@ -6,9 +6,9 @@ Sift is a personal learning library for YouTube videos. Save any YouTube link, o
 
 - **Account:** Sign up and log in with email + password. Each account has private data.
 - **Library:** Add a YouTube link and Sift fetches the title and thumbnail automatically. Search, mark watched, and delete videos.
-- **Playlists:** Create, rename, and delete playlists. One video can be in many playlists. Every user has a default **Learning** playlist that holds all videos not in another playlist. **Learning** cannot be deleted. (API is done; the playlist screens still use local sample data until Stage 8.)
-- **Progress (planned):** Sift saves your position every 5 seconds, on pause, on tab hide, and on close. It pauses when you switch tabs and marks a video complete at 95%.
-- **Notes (planned):** Add a note at the current video time. Tap a note to jump to that time. Delete notes you no longer need.
+- **Playlists:** Create, rename, and delete playlists. One video can be in many playlists. Every user has a default **Learning** playlist. If no playlist is chosen, a new video goes to **Learning**, and deleting a playlist moves its videos to **Learning**. **Learning** cannot be deleted.
+- **Progress:** Sift saves your position every 5 seconds, on pause, on tab hide, and on close. It pauses when you switch tabs and marks a video complete at 95%.
+- **Notes (planned):** Add a note at the current video time. Tap a note to jump to that time. Delete notes you no longer need. (The player shows a local notes skeleton until Stage 12.)
 - **PWA (planned):** Install Sift on Android or iOS. The app shell loads without network.
 
 ## Tech Stack
@@ -99,7 +99,7 @@ sift/
 │   ├── public/          # Icons and manifest assets
 │   └── src/
 │       ├── components/  # App shell, shared UI components, and tests
-│       ├── lib/         # apiFetch, AuthContext, sample data, useIsMobile
+│       ├── lib/         # apiFetch, AuthContext, useIsMobile, YouTube API loader
 │       ├── pages/       # Login, Library, Playlists, PlaylistDetail, Player
 │       └── test/        # Test setup, fetch mock, matchMedia fake
 ├── server/              # Hono backend
@@ -117,7 +117,7 @@ sift/
 
 ## API Overview
 
-All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`. Health, auth, videos, and playlists routes are implemented. Notes routes are planned for Stage 11. `Library` is wired to the videos API; `Playlists`, `PlaylistDetail`, and `Player` still use local sample data until Stages 8, 10, and 12.
+All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`. Health, auth, videos, and playlists routes are implemented. Notes routes are planned for Stage 11. `Library`, `Playlists`, `PlaylistDetail`, and `Player` use the real API; player notes stay local until Stage 12.
 
 | Method | Route | Purpose | Status |
 | --- | --- | --- | --- |
@@ -127,7 +127,9 @@ All routes live under `/api`. Errors use the shape `{ "error": { "code", "messag
 | POST | `/api/auth/logout` | Clear the session cookie | Implemented |
 | GET | `/api/auth/me` | Get the current user | Implemented |
 | GET / POST | `/api/videos` | List or add videos | Implemented |
+| GET | `/api/videos/:id` | Get one video with progress and duration | Implemented |
 | PATCH | `/api/videos/:id/watch` | Toggle watched state | Implemented |
+| PATCH | `/api/videos/:id/progress` | Save watch progress, auto-mark at 95% | Implemented |
 | DELETE | `/api/videos/:id` | Delete a video and its notes | Implemented |
 | GET / POST | `/api/playlists` | List or create playlists | Implemented |
 | GET / PATCH / DELETE | `/api/playlists/:id` | View, rename, or delete a playlist | Implemented |

@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router';
 import { ArrowLeft, Play, Plus, StickyNote, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { ErrorBanner } from '../components/ErrorBanner.jsx';
 import { ProgressBar } from '../components/ProgressBar.jsx';
 import { SkeletonCard } from '../components/SkeletonCard.jsx';
-import { SAMPLE_NOTES, SAMPLE_VIDEOS } from '../lib/sampleData.js';
+import { apiFetch } from '../lib/api.js';
+import { loadYouTubeApi } from '../lib/youtubePlayer.js';
 
 function formatTime(seconds) {
   const total = Math.max(0, Math.floor(seconds || 0));
@@ -17,9 +18,16 @@ function formatTime(seconds) {
 export function PlayerView({
   status = 'ready',
   error = '',
+  actionError = '',
   video,
   notes = [],
   currentTime = 0,
+  duration = 0,
+  player = null,
+  playerError = '',
+  backTo = '/',
+  backLabel = 'Back to library',
+  onRetry,
   onToggleWatched,
   onAddNote,
   onDeleteNote,
@@ -27,9 +35,8 @@ export function PlayerView({
   const [composerOpen, setComposerOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
   const watched = Boolean(video?.watched);
-  const percent = video?.duration
-    ? Math.min(100, Math.round((video.progress / video.duration) * 100))
-    : 0;
+  const total = duration || video?.duration || 0;
+  const percent = total > 0 ? Math.min(100, Math.round((currentTime / total) * 100)) : 0;
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -51,8 +58,8 @@ export function PlayerView({
     <section>
       <div className="flex items-center gap-2">
         <Link
-          to="/"
-          aria-label="Back to library"
+          to={backTo}
+          aria-label={backLabel}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-text"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -71,19 +78,38 @@ export function PlayerView({
 
       {status === 'error' && (
         <div className="mt-4">
-          <ErrorBanner message={error || 'This video was not found in your library.'} />
+          <ErrorBanner message={error || 'This video was not found in your library.'} onRetry={onRetry} />
         </div>
       )}
 
       {status === 'ready' && video && (
         <>
-          <div
-            role="img"
-            aria-label="Video player"
-            className="mt-3 flex aspect-video w-full items-center justify-center rounded-card bg-text text-white"
-          >
-            <Play className="h-10 w-10" aria-hidden="true" fill="currentColor" />
-          </div>
+          {playerError ? (
+            <p
+              role="alert"
+              className="mt-3 rounded-control border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
+            >
+              {playerError}
+            </p>
+          ) : player ? (
+            <div className="mt-3 aspect-video w-full overflow-hidden rounded-card bg-text">
+              {player}
+            </div>
+          ) : (
+            <div
+              role="img"
+              aria-label="Video player"
+              className="mt-3 flex aspect-video w-full items-center justify-center rounded-card bg-text text-white"
+            >
+              <Play className="h-10 w-10" aria-hidden="true" fill="currentColor" />
+            </div>
+          )}
+
+          {actionError && (
+            <div className="mt-3">
+              <ErrorBanner message={actionError} />
+            </div>
+          )}
 
           <div className="mt-3">
             <ProgressBar value={percent} label="Watch progress" />
@@ -200,16 +226,250 @@ export function PlayerView({
 
 export default function Player() {
   const { videoId } = useParams();
-  const video = SAMPLE_VIDEOS.find((item) => item.id === videoId) ?? null;
-  const [watched, setWatched] = useState(Boolean(video?.watched));
-  const [notes, setNotes] = useState(SAMPLE_NOTES);
+  const location = useLocation();
+  const [status, setStatus] = useState('loading');
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [playerError, setPlayerError] = useState('');
+  const [video, setVideo] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
 
-  if (!video) {
-    return <PlayerView status="error" error="This video was not found in your library." />;
-  }
+  const videoRef = useRef(null);
+  videoRef.current = video;
+  const playerRef = useRef(null);
+  const currentTimeRef = useRef(0);
+  const durationRef = useRef(0);
+  const hostRef = useRef(null);
 
-  const handleToggleWatched = () => {
-    setWatched((value) => !value);
+  const loadVideo = useCallback(async () => {
+    setStatus('loading');
+    setError('');
+    setActionError('');
+    setPlayerError('');
+    setNotFound(false);
+    try {
+      const data = await apiFetch(`/videos/${videoId}`);
+      const loaded = data.video;
+      setVideo(loaded);
+      currentTimeRef.current = loaded.progress || 0;
+      durationRef.current = loaded.duration || 0;
+      setCurrentTime(loaded.progress || 0);
+      setDuration(loaded.duration || 0);
+      setStatus('ready');
+    } catch (err) {
+      if (err.status === 404) {
+        setNotFound(true);
+        setError('This video was not found in your library.');
+      } else {
+        setError(err.message || 'Could not load this video.');
+      }
+      setStatus('error');
+    }
+  }, [videoId]);
+
+  useEffect(() => {
+    loadVideo();
+  }, [loadVideo]);
+
+  const readTime = useCallback(() => {
+    const player = playerRef.current;
+    try {
+      const time = player?.getCurrentTime?.();
+      if (typeof time === 'number' && Number.isFinite(time)) {
+        return Math.max(0, time);
+      }
+    } catch {
+      // fall back to the last known time
+    }
+    return currentTimeRef.current;
+  }, []);
+
+  const readDuration = useCallback(() => {
+    const player = playerRef.current;
+    try {
+      const value = player?.getDuration?.();
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        return value;
+      }
+    } catch {
+      // fall back to the stored duration
+    }
+    return durationRef.current || videoRef.current?.duration || 0;
+  }, []);
+
+  const saveProgress = useCallback(
+    async ({ keepalive = false } = {}) => {
+      const current = videoRef.current;
+      if (!current?.id) {
+        return null;
+      }
+      const time = Math.floor(readTime());
+      const length = Math.floor(readDuration());
+      const payload = { progress: time };
+      if (length > 0) {
+        payload.duration = length;
+      }
+      try {
+        const data = await apiFetch(`/videos/${current.id}/progress`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+          keepalive,
+        });
+        if (data?.video) {
+          setVideo(data.video);
+        }
+        return data;
+      } catch (err) {
+        setActionError(err.message || 'Could not save your progress.');
+        return null;
+      }
+    },
+    [readTime, readDuration],
+  );
+
+  useEffect(() => {
+    if (status !== 'ready' || !video?.id) {
+      return undefined;
+    }
+    const syncTime = () => {
+      const time = readTime();
+      currentTimeRef.current = time;
+      setCurrentTime(time);
+    };
+    const handleVisibility = () => {
+      if (document.hidden) {
+        syncTime();
+        try {
+          playerRef.current?.pauseVideo?.();
+        } catch {
+          // ignore player errors while hiding
+        }
+        saveProgress();
+      }
+    };
+    const handlePageHide = () => {
+      saveProgress({ keepalive: true });
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+      saveProgress({ keepalive: true });
+    };
+  }, [status, video?.id, readTime, saveProgress]);
+
+  useEffect(() => {
+    if (status !== 'ready' || !video?.youtubeId) {
+      return undefined;
+    }
+    const host = hostRef.current;
+    if (!host) {
+      return undefined;
+    }
+    let cancelled = false;
+    let player = null;
+    let progressTimer = null;
+    let saveTimer = null;
+
+    const clearTimers = () => {
+      if (progressTimer) {
+        clearInterval(progressTimer);
+        progressTimer = null;
+      }
+      if (saveTimer) {
+        clearInterval(saveTimer);
+        saveTimer = null;
+      }
+    };
+
+    const syncTime = () => {
+      const time = readTime();
+      currentTimeRef.current = time;
+      setCurrentTime(time);
+    };
+
+    const handleStateChange = (event) => {
+      const state = event?.data;
+      if (state === 1) {
+        syncTime();
+        clearTimers();
+        progressTimer = setInterval(syncTime, 1000);
+        saveTimer = setInterval(() => {
+          saveProgress();
+        }, 5000);
+      } else if (state === 2 || state === 0) {
+        clearTimers();
+        syncTime();
+        saveProgress();
+      }
+    };
+
+    const start = Math.max(0, Math.floor(currentTimeRef.current || 0));
+    loadYouTubeApi()
+      .then((YT) => {
+        if (cancelled) {
+          return;
+        }
+        player = new YT.Player(host, {
+          videoId: video.youtubeId,
+          playerVars: {
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            ...(start > 0 ? { start } : {}),
+          },
+          events: {
+            onReady: (event) => {
+              playerRef.current = event?.target ?? player;
+              const length = readDuration();
+              if (length > 0) {
+                durationRef.current = length;
+                setDuration(length);
+              }
+            },
+            onStateChange: handleStateChange,
+          },
+        });
+        playerRef.current = player;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPlayerError('Could not load the YouTube player. Check your connection and try again.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimers();
+      if (playerRef.current === player) {
+        playerRef.current = null;
+      }
+      try {
+        player?.destroy?.();
+      } catch {
+        // ignore destroy errors
+      }
+    };
+  }, [status, video?.youtubeId, readTime, readDuration, saveProgress]);
+
+  const handleToggleWatched = async () => {
+    const current = videoRef.current;
+    if (!current?.id) {
+      return;
+    }
+    setActionError('');
+    try {
+      const data = await apiFetch(`/videos/${current.id}/watch`, { method: 'PATCH' });
+      if (data?.video) {
+        setVideo(data.video);
+      }
+    } catch (err) {
+      setActionError(err.message || 'Could not update this video.');
+    }
   };
 
   const handleAddNote = ({ time, text }) => {
@@ -220,12 +480,26 @@ export default function Player() {
     setNotes((list) => list.filter((note) => note.id !== id));
   };
 
+  const from = location.state?.from;
+  const backTo = typeof from === 'string' && from.startsWith('/playlists/') ? from : '/';
+  const backLabel = backTo === '/' ? 'Back to library' : 'Back to playlist';
+
   return (
     <PlayerView
-      status="ready"
-      video={{ ...video, watched }}
+      status={status}
+      error={error}
+      actionError={actionError}
+      video={video}
       notes={notes}
-      currentTime={video.progress}
+      currentTime={currentTime}
+      duration={duration}
+      playerError={playerError}
+      backTo={backTo}
+      backLabel={backLabel}
+      onRetry={notFound ? undefined : loadVideo}
+      player={
+        <div ref={hostRef} className="h-full w-full" />
+      }
       onToggleWatched={handleToggleWatched}
       onAddNote={handleAddNote}
       onDeleteNote={handleDeleteNote}

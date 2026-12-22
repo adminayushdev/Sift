@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { VideoCard } from './VideoCard.jsx';
-import { SAMPLE_PLAYLISTS } from '../lib/sampleData.js';
+
+const PLAYLISTS = [
+  { id: 'learning', name: 'Learning', isDefault: true },
+  { id: 'javascript', name: 'JavaScript', isDefault: false },
+  { id: 'design', name: 'Design', isDefault: false },
+];
 
 const VIDEO = {
   id: 'v1',
@@ -15,12 +21,19 @@ const VIDEO = {
 function renderCard(overrides = {}) {
   const props = {
     video: VIDEO,
-    playlists: SAMPLE_PLAYLISTS,
+    playlists: PLAYLISTS,
     onToggleWatched: vi.fn(),
     onDelete: vi.fn(),
     ...overrides,
   };
-  return { ...render(<VideoCard {...props} />), props };
+  return {
+    ...render(
+      <MemoryRouter>
+        <VideoCard {...props} />
+      </MemoryRouter>,
+    ),
+    props,
+  };
 }
 
 describe('VideoCard', () => {
@@ -31,6 +44,14 @@ describe('VideoCard', () => {
     expect(screen.getByText('Learning')).toBeTruthy();
     expect(screen.getByText('Design')).toBeTruthy();
     expect(screen.queryByText('JavaScript')).toBeNull();
+  });
+
+  it('links the thumbnail and title to the player page', () => {
+    renderCard();
+    const titleLink = screen.getByRole('link', { name: VIDEO.title });
+    expect(titleLink.getAttribute('href')).toBe('/watch/v1');
+    const thumbLink = screen.getByRole('link', { name: `Watch ${VIDEO.title}` });
+    expect(thumbLink.getAttribute('href')).toBe('/watch/v1');
   });
 
   it('toggles watched through the watched button', () => {
@@ -77,7 +98,11 @@ describe('VideoCard', () => {
 
   it('offers Remove from playlist with confirmation when onRemove is given', () => {
     const onRemove = vi.fn();
-    render(<VideoCard video={VIDEO} onRemove={onRemove} />);
+    render(
+      <MemoryRouter>
+        <VideoCard video={VIDEO} onRemove={onRemove} />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: `More actions for ${VIDEO.title}` }));
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Add to playlist' })).toBeNull();

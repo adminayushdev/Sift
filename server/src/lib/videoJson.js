@@ -12,6 +12,7 @@ export function toVideoJson(video, playlistIds = []) {
     thumbnail: json.thumbnail,
     watched: Boolean(json.watched),
     progress: json.progress ?? 0,
+    duration: json.duration ?? 0,
     playlistIds,
   };
 }

@@ -8,8 +8,6 @@ import { SkeletonCard } from '../components/SkeletonCard.jsx';
 import { VideoCard } from '../components/VideoCard.jsx';
 import { apiFetch } from '../lib/api.js';
 
-const DEFAULT_PLAYLISTS = [{ id: '', name: 'Learning', isDefault: true }];
-
 function AddVideoSheet({ open, onClose, playlists, onAdded }) {
   const defaultPlaylistId =
     playlists.find((playlist) => playlist.isDefault)?.id ?? playlists[0]?.id ?? '';
@@ -17,6 +15,13 @@ function AddVideoSheet({ open, onClose, playlists, onAdded }) {
   const [url, setUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setPlaylistId(defaultPlaylistId);
+      setSubmitError('');
+    }
+  }, [open, defaultPlaylistId]);
 
   function close() {
     setSubmitError('');
@@ -259,14 +264,19 @@ export default function Library() {
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [videos, setVideos] = useState([]);
+  const [playlists, setPlaylists] = useState([]);
 
   const loadVideos = useCallback(async () => {
     setStatus('loading');
     setError('');
     setActionError('');
     try {
-      const data = await apiFetch('/videos');
-      setVideos(data.videos || []);
+      const [videoData, playlistData] = await Promise.all([
+        apiFetch('/videos'),
+        apiFetch('/playlists'),
+      ]);
+      setVideos(videoData.videos || []);
+      setPlaylists(playlistData.playlists || []);
       setStatus('ready');
     } catch (err) {
       setError(err.message || 'Could not load your videos.');
@@ -312,7 +322,7 @@ export default function Library() {
       error={error}
       actionError={actionError}
       videos={videos}
-      playlists={DEFAULT_PLAYLISTS}
+      playlists={playlists}
       onRetry={loadVideos}
       onToggleWatched={handleToggleWatched}
       onDelete={handleDelete}

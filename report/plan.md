@@ -1,6 +1,6 @@
 # Sift Mobile-First UI Plan
 
-Status: In progress (2026-12-22: backend Stages 1-4 and 7, M1 shell, auth UI M2.2/M3.1-M3.3, Stage 5 page skeletons M2.1/M2.3-M2.9, and Stage 6 Library wiring M3.4-M3.8 done and re-verified after Stage 7; server 121/121 and client 94/94 tests pass; next is Stage 8 Playlists UI M4.1-M4.7)
+Status: In progress (2026-12-22: backend Stages 1-4, 7, and 9, M1 shell, auth UI M2.2/M3.1-M3.3, Stage 5 page skeletons M2.1/M2.3-M2.9, Stage 6 Library wiring M3.4-M3.8, Stage 8 Playlists UI M4.1-M4.7, and Stage 10 Player UI M5.1-M5.6 are done; Stages 7-10 re-verified; server 132/132 and client 118/118 tests pass; next is Stage 11 Notes API)
 Date: 2026-12-17
 Scope: Frontend only (`client/`). Backend routes and data model follow `docs/PRD.md`.
 
@@ -61,8 +61,8 @@ client/src/
 ├─ lib/
 │  ├─ api.js                    // existing fetch helper
 │  ├─ auth.jsx                  // AuthContext: user, loading, login, signup, logout, refresh
-│  ├─ sampleData.js             // local static data for Stage 5 skeletons (no API calls)
-│  └─ useIsMobile.js            // matchMedia hook
+│  ├─ useIsMobile.js            // matchMedia hook
+│  └─ youtubePlayer.js          // loads the YouTube IFrame API script once
 ├─ components/
 │  ├─ ComingSoonModal.jsx       // non-mobile overlay
 │  ├─ BottomNav.jsx             // mobile tab bar with safe-area padding
@@ -86,7 +86,9 @@ client/src/
 - Built in M1: `App.jsx`, `index.css`, `lib/useIsMobile.js`, `components/ComingSoonModal.jsx`, `components/AppHeader.jsx`, `components/BottomNav.jsx`.
 - Built in M3.1-M3.3: `lib/auth.jsx`, `pages/Login.jsx`, protected routes in `App.jsx`, account/logout in `components/AppHeader.jsx`.
 - Built in Stage 5 (M2.1, M2.3-M2.9): shared components `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`, `VideoCard`; mobile layouts for `Library`, `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` with local sample data in `lib/sampleData.js`.
-- Built in Stage 6 (M3.4-M3.8): `Library.jsx` wired to `/api/videos` and `/api/videos/:id` routes (list, add, watch toggle, delete) through `lib/api.js`; add video sheet shows Learning as the default empty-value playlist option; other playlists are not wired yet and connect in Stage 8 Playlists UI. `Playlists`, `PlaylistDetail`, and `Player` still use local sample data.
+- Built in Stage 6 (M3.4-M3.8): `Library.jsx` wired to `/api/videos` (list, add, watch toggle, delete) through `lib/api.js`.
+- Built in Stage 8 (M4.1-M4.7): `Playlists.jsx` and `PlaylistDetail.jsx` wired to `/api/playlists` (list, create, rename, delete, add/remove videos); `Library.jsx` playlist picker lists the user playlists from `/api/playlists`. `sampleData.js` removed.
+- Built in Stage 10 (M5.1-M5.6): `Player.jsx` wired to `/api/videos/:id`, YouTube IFrame player through `lib/youtubePlayer.js`, progress save/resume, auto-pause, 95% complete, watched toggle, and player links in `VideoCard`. Player notes stay local until Stage 12.
 - Keep components small and local. Add a component only when two pages use it or the page gets hard to read.
 - No new runtime dependencies. Use React, React Router, Tailwind CSS v4, and `lucide-react`, as the PRD states. Test-only devDependencies (Vitest, jsdom, Testing Library) are allowed for client tests.
 
@@ -144,7 +146,7 @@ Define tokens in `client/src/index.css` instead of scattering hex values:
 #### Library (`/`)
 - Sticky top area: page title "Library", search input, and an "Add video" primary button.
 - Add video opens a bottom sheet: paste link field, optional playlist picker (defaults to **Learning**), "Save" button with loading state, inline error if oEmbed fails or link is invalid. Sheet closes on success and the new video appears at the top.
-- Video list: flat list, newest first. Each card shows a 16:9 thumbnail on the left (or full width for large cards), title (2-line clamp), playlist chips if any, watched toggle, and a small overflow menu with Delete and "Add to playlist".
+- Video list: flat list, newest first. Each card shows a 16:9 thumbnail on the left (or full width for large cards), title (2-line clamp), playlist chips if any, watched toggle, and a small overflow menu with Delete and "Add to playlist". Known gap (2026-12-22): the "Add to playlist" menu item is shown in Library but is not wired yet; it only closes the menu. Use the Add videos sheet on the playlist detail page to add a video to another playlist.
 - Search filters by title as the user types, with a clear button. Show "No videos match" empty state when the filter has no results.
 - Watched state: clear visual change (dimmed thumbnail, check badge, "Watched" label). Toggle uses an accessible switch or button with `aria-pressed`.
 - Delete asks for confirmation (small confirm sheet or dialog). Deleted item is removed from the list.
@@ -183,7 +185,7 @@ Define tokens in `client/src/index.css` instead of scattering hex values:
 
 ## 5. Implementation Phases
 
-Status: Phase 1 (mobile gate and shell), Stage 5 mobile page skeletons (M2.1/M2.3-M2.9), Stage 6 auth/Library wiring (M2.2, M3.1-M3.8), and Stage 7 Playlists API (P4.1-P4.8) are done. On 2026-12-22 the full suites pass (server 121/121, client 94/94), the build passes, and a fresh browser smoke check covers the Stage 5 and Stage 6 pages. Next is Stage 8 Playlists UI (M4.1-M4.7). See `report/CHECKLIST.md`.
+Status: Phase 1 (mobile gate and shell), Stage 5 mobile page skeletons (M2.1/M2.3-M2.9), Stage 6 auth/Library wiring (M2.2, M3.1-M3.8), Stage 7 Playlists API (P4.1-P4.8), Stage 8 Playlists UI (M4.1-M4.7), Stage 9 progress API (P5.1-P5.4), and Stage 10 Player UI (M5.1-M5.6) are done. On 2026-12-22 the full suites pass (server 132/132, client 118/118), `npm --prefix server run check` and `npm run build` pass, browser checks cover the Playlists UI and Player pages, and Stages 7-10 were re-verified against the code and tests (live curl and browser checks were not repeated in the re-verification pass; the Library "Add to playlist" menu item is still not wired). Next is Stage 11 Notes API (P6.1-P6.4), then Stage 12 Notes UI. See `report/CHECKLIST.md`.
 
 1. **Mobile gate and shell**
    - Add `useIsMobile`, `ComingSoonModal`, `BottomNav`, `AppHeader`.

@@ -26,6 +26,7 @@ const h = vi.hoisted(() => {
       thumbnail: data.thumbnail,
       watched: data.watched ?? false,
       progress: data.progress ?? 0,
+      duration: data.duration ?? 0,
       createdAt: data.createdAt ?? new Date(2026, 0, 1, 0, 0, state.clock),
       toJSON() {
         return {
@@ -36,6 +37,7 @@ const h = vi.hoisted(() => {
           thumbnail: this.thumbnail,
           watched: this.watched,
           progress: this.progress,
+          duration: this.duration,
         };
       },
       async save() {},

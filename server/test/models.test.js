@@ -77,10 +77,11 @@ describe('Video model', () => {
     await expect(new Video(validVideo()).validate()).resolves.toBeUndefined();
   });
 
-  it('defaults watched to false and progress to 0', () => {
+  it('defaults watched to false, progress to 0, and duration to 0', () => {
     const video = new Video(validVideo());
     expect(video.watched).toBe(false);
     expect(video.progress).toBe(0);
+    expect(video.duration).toBe(0);
   });
 
   it('rejects a missing userId, youtubeId, url, title, or thumbnail', async () => {
@@ -91,9 +92,9 @@ describe('Video model', () => {
     }
   });
 
-  it('rejects negative progress', async () => {
-    const video = new Video({ ...validVideo(), progress: -1 });
-    expect(await invalidFields(video)).toContain('progress');
+  it('rejects negative progress or duration', async () => {
+    expect(await invalidFields(new Video({ ...validVideo(), progress: -1 }))).toContain('progress');
+    expect(await invalidFields(new Video({ ...validVideo(), duration: -1 }))).toContain('duration');
   });
 
   it('has timestamps', () => {

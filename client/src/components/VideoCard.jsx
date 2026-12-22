@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { Check, MoreVertical } from 'lucide-react';
 import { Sheet } from './Sheet.jsx';
 
@@ -15,7 +16,10 @@ export function VideoCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const location = useLocation();
   const hasMenu = Boolean(onDelete || onRemove);
+  const watchPath = `/watch/${video.id}`;
+  const watchState = { from: location.pathname };
 
   const playlistNames = playlists
     .filter((playlist) => (video.playlistIds || []).includes(playlist.id))
@@ -25,12 +29,19 @@ export function VideoCard({
   return (
     <article className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
       <div className="relative aspect-video w-full overflow-hidden bg-border/40">
-        <img
-          src={video.thumbnail}
-          alt=""
-          loading="lazy"
-          className={`h-full w-full object-cover ${watched ? 'opacity-50' : ''}`}
-        />
+        <Link
+          to={watchPath}
+          state={watchState}
+          aria-label={`Watch ${video.title}`}
+          className="block h-full w-full"
+        >
+          <img
+            src={video.thumbnail}
+            alt=""
+            loading="lazy"
+            className={`h-full w-full object-cover ${watched ? 'opacity-50' : ''}`}
+          />
+        </Link>
         {watched && (
           <span className="absolute left-2 top-2 flex items-center gap-1 rounded-chip bg-success px-2 py-0.5 text-xs font-semibold text-white">
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -45,7 +56,9 @@ export function VideoCard({
             watched ? 'text-muted' : 'text-text'
           }`}
         >
-          {video.title}
+          <Link to={watchPath} state={watchState}>
+            {video.title}
+          </Link>
         </h2>
 
         {playlistNames.length > 0 && (

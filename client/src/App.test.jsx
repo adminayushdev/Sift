@@ -9,6 +9,10 @@ const USER = { id: 'u1', email: 'ana@example.com' };
 const LOGGED_IN = {
   'GET /auth/me': { status: 200, body: { user: USER } },
   'GET /videos': { status: 200, body: { videos: [] } },
+  'GET /playlists': {
+    status: 200,
+    body: { playlists: [{ id: 'p1', name: 'Learning', isDefault: true, videoCount: 0 }] },
+  },
 };
 const LOGGED_OUT = {
   'GET /auth/me': {
@@ -73,7 +77,16 @@ describe('App gate', () => {
 
   it('shows a playlist detail page for a logged-in user', async () => {
     setMobile(true);
-    mockFetch(LOGGED_IN);
+    mockFetch({
+      ...LOGGED_IN,
+      'GET /playlists/learning': {
+        status: 200,
+        body: {
+          playlist: { id: 'learning', name: 'Learning', isDefault: true, videoCount: 0 },
+          videos: [],
+        },
+      },
+    });
     renderApp('/playlists/learning');
     expect(await screen.findByRole('heading', { level: 1, name: 'Learning' })).toBeTruthy();
     expect(

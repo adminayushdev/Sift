@@ -26,6 +26,7 @@ const h = vi.hoisted(() => {
       thumbnail: data.thumbnail,
       watched: data.watched ?? false,
       progress: data.progress ?? 0,
+      duration: data.duration ?? 0,
       createdAt: data.createdAt ?? new Date(2026, 0, 1, 0, 0, state.clock),
       toJSON() {
         return {
@@ -36,6 +37,7 @@ const h = vi.hoisted(() => {
           thumbnail: this.thumbnail,
           watched: this.watched,
           progress: this.progress,
+          duration: this.duration,
         };
       },
       async save() {},
@@ -134,6 +136,16 @@ const postJson = (path, body, userId) =>
 
 const patch = (path, userId) =>
   app.request(path, { method: 'PATCH', headers: userId ? { cookie: cookieFor(userId) } : {} });
+
+const patchJson = (path, body, userId) =>
+  app.request(path, {
+    method: 'PATCH',
+    headers: {
+      'content-type': 'application/json',
+      ...(userId ? { cookie: cookieFor(userId) } : {}),
+    },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
 
 const remove = (path, userId) =>
   app.request(path, { method: 'DELETE', headers: userId ? { cookie: cookieFor(userId) } : {} });
@@ -405,13 +417,225 @@ describe('DELETE /api/videos/:id', () => {
   });
 });
 
+describe('GET /api/videos/:id', () => {
+  it('returns an own video with progress, duration, watched, and playlist ids', async () => {
+    const video = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Learn JS',
+      thumbnail: THUMB,
+      progress: 42,
+      duration: 600,
+    });
+    const learning = seedPlaylist({
+      userId: USER1,
+      name: 'Learning',
+      isDefault: true,
+      videos: [video.id],
+    });
+
+    const res = await get(`/api/videos/${video.id}`, USER1);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      video: {
+        id: video.id,
+        youtubeId: 'dQw4w9WgXcQ',
+        url: 'https://youtu.be/dQw4w9WgXcQ',
+        title: 'Learn JS',
+        thumbnail: THUMB,
+        watched: false,
+        progress: 42,
+        duration: 600,
+        playlistIds: [learning.id],
+      },
+    });
+  });
+
+  it("returns 404 for another user's video, an unknown id, or a malformed id", async () => {
+    const other = seedVideo({
+      userId: USER2,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Other',
+      thumbnail: THUMB,
+    });
+    expect((await get(`/api/videos/${other.id}`, USER1)).status).toBe(404);
+    expect((await get(`/api/videos/${oid(999)}`, USER1)).status).toBe(404);
+    expect((await get('/api/videos/not-an-id', USER1)).status).toBe(404);
+  });
+});
+
+describe('PATCH /api/videos/:id/progress', () => {
+  it('saves progress and duration for an own video', async () => {
+    const video = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Learn JS',
+      thumbnail: THUMB,
+    });
+
+    const res = await patchJson(`/api/videos/${video.id}/progress`, { progress: 120, duration: 600 }, USER1);
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.video).toMatchObject({ id: video.id, progress: 120, duration: 600, watched: false });
+    expect(video.progress).toBe(120);
+    expect(video.duration).toBe(600);
+    expect(video.watched).toBe(false);
+  });
+
+  it('auto-marks the video watched at 95% or more', async () => {
+    const at95 = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'At 95',
+      thumbnail: THUMB,
+    });
+    const below = seedVideo({
+      userId: USER1,
+      youtubeId: 'aaaaaaaaaaa',
+      url: 'https://youtu.be/aaaaaaaaaaa',
+      title: 'Below 95',
+      thumbnail: THUMB,
+    });
+
+    const hit = await patchJson(`/api/videos/${at95.id}/progress`, { progress: 570, duration: 600 }, USER1);
+    expect(hit.status).toBe(200);
+    expect((await hit.json()).video.watched).toBe(true);
+    expect(at95.watched).toBe(true);
+
+    const miss = await patchJson(`/api/videos/${below.id}/progress`, { progress: 569, duration: 600 }, USER1);
+    expect(miss.status).toBe(200);
+    expect((await miss.json()).video.watched).toBe(false);
+    expect(below.watched).toBe(false);
+  });
+
+  it('uses the saved duration when duration is omitted', async () => {
+    const video = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Learn JS',
+      thumbnail: THUMB,
+      duration: 600,
+    });
+
+    const res = await patchJson(`/api/videos/${video.id}/progress`, { progress: 580 }, USER1);
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).video).toMatchObject({ progress: 580, duration: 600, watched: true });
+  });
+
+  it('keeps a watched video watched when progress is saved lower later', async () => {
+    const video = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Learn JS',
+      thumbnail: THUMB,
+      watched: true,
+      duration: 600,
+    });
+
+    const res = await patchJson(`/api/videos/${video.id}/progress`, { progress: 100 }, USER1);
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).video).toMatchObject({ progress: 100, watched: true });
+  });
+
+  it('clamps progress above the duration to the duration', async () => {
+    const video = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Learn JS',
+      thumbnail: THUMB,
+    });
+
+    const res = await patchJson(`/api/videos/${video.id}/progress`, { progress: 900, duration: 600 }, USER1);
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).video).toMatchObject({ progress: 600, duration: 600, watched: true });
+    expect(video.progress).toBe(600);
+  });
+
+  it('rejects a missing, negative, or out-of-range progress or duration with 400', async () => {
+    const video = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Learn JS',
+      thumbnail: THUMB,
+      progress: 10,
+    });
+    const badBodies = [
+      {},
+      { progress: -1 },
+      { progress: 86401 },
+      { progress: 'abc' },
+      { progress: 10, duration: -5 },
+      { progress: 10, duration: 86401 },
+    ];
+    for (const body of badBodies) {
+      const res = await patchJson(`/api/videos/${video.id}/progress`, body, USER1);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe('VALIDATION_ERROR');
+    }
+    expect(video.progress).toBe(10);
+  });
+
+  it('returns 400 INVALID_JSON on malformed JSON', async () => {
+    const video = seedVideo({
+      userId: USER1,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Learn JS',
+      thumbnail: THUMB,
+    });
+    const res = await patchJson(`/api/videos/${video.id}/progress`, '{not json', USER1);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe('INVALID_JSON');
+  });
+
+  it("returns 404 for another user's video and leaves it unchanged", async () => {
+    const video = seedVideo({
+      userId: USER2,
+      youtubeId: 'dQw4w9WgXcQ',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      title: 'Other',
+      thumbnail: THUMB,
+    });
+    const res = await patchJson(`/api/videos/${video.id}/progress`, { progress: 100, duration: 600 }, USER1);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('NOT_FOUND');
+    expect(video.progress).toBe(0);
+    expect(video.duration).toBe(0);
+    expect(video.watched).toBe(false);
+  });
+
+  it('returns 404 for an unknown or malformed id', async () => {
+    expect(
+      (await patchJson(`/api/videos/${oid(999)}/progress`, { progress: 10 }, USER1)).status,
+    ).toBe(404);
+    expect((await patchJson('/api/videos/not-an-id/progress', { progress: 10 }, USER1)).status).toBe(
+      404,
+    );
+  });
+});
+
 describe('video route auth', () => {
   it('returns 401 without a login cookie', async () => {
     const videoId = oid(1);
     const requests = [
       get('/api/videos'),
+      get(`/api/videos/${videoId}`),
       postJson('/api/videos', { url: 'https://youtu.be/dQw4w9WgXcQ' }),
       patch(`/api/videos/${videoId}/watch`),
+      patchJson(`/api/videos/${videoId}/progress`, { progress: 10 }),
       remove(`/api/videos/${videoId}`),
     ];
     for (const res of await Promise.all(requests)) {

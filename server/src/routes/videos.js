@@ -19,6 +19,20 @@ const createSchema = z.object({
   playlistId: z.string().optional(),
 });
 
+const progressSchema = z.object({
+  progress: z
+    .number()
+    .finite()
+    .min(0, 'Progress must be 0 or more')
+    .max(86400, 'Progress is too large'),
+  duration: z
+    .number()
+    .finite()
+    .min(0, 'Duration must be 0 or more')
+    .max(86400, 'Duration is too large')
+    .optional(),
+});
+
 async function playlistIdsForVideo(userId, videoId) {
   const playlists = await Playlist.find({ userId });
   return playlists
@@ -94,6 +108,50 @@ videos.post('/', async (c) => {
     { video: toVideoJson(video, [String(playlist.id ?? playlist._id)]) },
     201,
   );
+});
+
+videos.get('/:id', async (c) => {
+  const id = c.req.param('id');
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  await connectDb();
+  const userId = c.get('userId');
+  const video = await Video.findOne({ _id: id, userId });
+  if (!video) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  const playlistIds = await playlistIdsForVideo(userId, id);
+  return c.json({ video: toVideoJson(video, playlistIds) });
+});
+
+videos.patch('/:id/progress', async (c) => {
+  const id = c.req.param('id');
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  const input = parseInput(progressSchema, await readJson(c));
+  await connectDb();
+  const userId = c.get('userId');
+  const video = await Video.findOne({ _id: id, userId });
+  if (!video) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  if (input.duration !== undefined && input.duration > 0) {
+    video.duration = input.duration;
+  }
+  const knownDuration = video.duration || 0;
+  let progress = input.progress;
+  if (knownDuration > 0 && progress > knownDuration) {
+    progress = knownDuration;
+  }
+  video.progress = progress;
+  if (knownDuration > 0 && progress / knownDuration >= 0.95) {
+    video.watched = true;
+  }
+  await video.save();
+  const playlistIds = await playlistIdsForVideo(userId, id);
+  return c.json({ video: toVideoJson(video, playlistIds) });
 });
 
 videos.patch('/:id/watch', async (c) => {

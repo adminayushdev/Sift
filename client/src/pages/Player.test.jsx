@@ -1,55 +1,352 @@
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Player, { PlayerView } from './Player.jsx';
-import { SAMPLE_NOTES, SAMPLE_VIDEOS } from '../lib/sampleData.js';
+import { mockFetch } from '../test/fetch.js';
 
-function renderPlayer(videoId = 'video-1') {
-  return render(
-    <MemoryRouter initialEntries={[`/watch/${videoId}`]}>
+const THUMB = 'https://i.ytimg.com/vi/DHjqpvDnNGE/hqdefault.jpg';
+
+const VIDEO = {
+  id: 'v1',
+  youtubeId: 'DHjqpvDnNGE',
+  url: 'https://youtu.be/DHjqpvDnNGE',
+  title: 'JavaScript in 100 Seconds',
+  thumbnail: THUMB,
+  watched: false,
+  progress: 252,
+  duration: 600,
+  playlistIds: ['p1'],
+};
+
+const NOTES = [
+  { id: 'note-1', time: 42, text: 'Variables hold values. Use const by default.' },
+  { id: 'note-2', time: 95, text: 'Functions return a value. Check the return type.' },
+];
+
+const players = [];
+
+class FakePlayer {
+  constructor(element, options) {
+    this.element = element;
+    this.options = options;
+    this.time = 0;
+    this.paused = false;
+    this.destroyed = false;
+    players.push(this);
+  }
+  getCurrentTime() {
+    return this.time;
+  }
+  getDuration() {
+    return 600;
+  }
+  pauseVideo() {
+    this.paused = true;
+  }
+  playVideo() {}
+  destroy() {
+    this.destroyed = true;
+  }
+  emitReady() {
+    this.options.events.onReady?.({ target: this });
+  }
+  emitState(state) {
+    this.options.events.onStateChange?.({ data: state, target: this });
+  }
+}
+
+const PLAYER_PLAYING = 1;
+const PLAYER_PAUSED = 2;
+
+function videoRoutes(overrides = {}, video = VIDEO) {
+  return {
+    'GET /videos/v1': { status: 200, body: { video } },
+    'PATCH /videos/v1/watch': { status: 200, body: { video: { ...video, watched: true } } },
+    'PATCH /videos/v1/progress': (request) => ({
+      status: 200,
+      body: {
+        video: {
+          ...video,
+          progress: request.body.progress,
+          duration: request.body.duration ?? video.duration,
+        },
+      },
+    }),
+    ...overrides,
+  };
+}
+
+function renderPlayerApp(videoId = 'v1', routes = videoRoutes(), state = undefined) {
+  const mocks = mockFetch(routes);
+  const view = render(
+    <MemoryRouter initialEntries={[{ pathname: `/watch/${videoId}`, state }]}>
       <Routes>
         <Route path="/watch/:videoId" element={<Player />} />
+        <Route path="/playlists/:id" element={<p>Playlist page</p>} />
       </Routes>
     </MemoryRouter>,
   );
+  return { ...view, ...mocks };
 }
 
+async function readyPlayer(routes = videoRoutes(), state = undefined) {
+  const result = renderPlayerApp('v1', routes, state);
+  await screen.findByRole('heading', { level: 1, name: 'JavaScript in 100 Seconds' });
+  await waitFor(() => expect(players).toHaveLength(1));
+  act(() => {
+    players[0].emitReady();
+  });
+  return result;
+}
+
+beforeEach(() => {
+  players.length = 0;
+  window.YT = { Player: FakePlayer };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  delete window.YT;
+});
+
 describe('Player page', () => {
-  it('shows the back bar, player placeholder, progress, watched toggle, and notes', () => {
-    renderPlayer();
-    expect(screen.getByRole('heading', { level: 1, name: 'JavaScript in 100 Seconds' })).toBeTruthy();
+  it('shows loading, then fetches the video and creates the YouTube player at the saved position', async () => {
+    let resolveVideo;
+    const pending = new Promise((resolve) => {
+      resolveVideo = resolve;
+    });
+    renderPlayerApp('v1', { 'GET /videos/v1': () => pending });
+    expect(screen.getByRole('status').textContent).toContain('Loading video...');
+
+    await act(async () => {
+      resolveVideo({ status: 200, body: { video: VIDEO } });
+    });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'JavaScript in 100 Seconds' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(players).toHaveLength(1));
+    const player = players[0];
+    expect(player.options.videoId).toBe('DHjqpvDnNGE');
+    expect(player.options.playerVars.start).toBe(252);
+    expect(player.options.playerVars.playsinline).toBe(1);
+    expect(player.options.playerVars.rel).toBe(0);
+    expect(screen.queryByRole('img', { name: 'Video player' })).toBeNull();
+  });
+
+  it('does not set a resume start when the video has no saved progress', async () => {
+    const fresh = { ...VIDEO, progress: 0, duration: 0 };
+    renderPlayerApp('v1', videoRoutes({}, fresh));
+    await screen.findByRole('heading', { level: 1, name: 'JavaScript in 100 Seconds' });
+    await waitFor(() => expect(players).toHaveLength(1));
+    expect(players[0].options.playerVars.start ?? 0).toBe(0);
+  });
+
+  it('shows the back link to the library and a single-line title by default', async () => {
+    await readyPlayer();
     const back = screen.getByRole('link', { name: 'Back to library' });
     expect(back.getAttribute('href')).toBe('/');
-    expect(screen.getByRole('img', { name: 'Video player' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('truncate');
+  });
+
+  it('shows the back link to the playlist the user came from', async () => {
+    await readyPlayer(videoRoutes(), { from: '/playlists/p3' });
+    const back = screen.getByRole('link', { name: 'Back to playlist' });
+    expect(back.getAttribute('href')).toBe('/playlists/p3');
+  });
+
+  it('shows an error state with a back link when the video is missing', async () => {
+    renderPlayerApp('missing', {
+      'GET /videos/missing': {
+        status: 404,
+        body: { error: { code: 'NOT_FOUND', message: 'Video not found' } },
+      },
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('not found');
+    expect(screen.getByRole('link', { name: 'Back to library' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('shows an error banner with Retry when loading the video fails and reloads on Retry', async () => {
+    let shouldFail = true;
+    const { calls } = renderPlayerApp('v1', {
+      ...videoRoutes(),
+      'GET /videos/v1': () =>
+        shouldFail
+          ? { status: 500, body: { error: { code: 'SERVER_ERROR', message: 'Could not load this video.' } } }
+          : { status: 200, body: { video: VIDEO } },
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not load this video.');
+    shouldFail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'JavaScript in 100 Seconds' }),
+    ).toBeTruthy();
+    expect(calls.filter((c) => c.method === 'GET' && c.path === '/videos/v1')).toHaveLength(2);
+  });
+
+  it('shows an error when the YouTube player script fails to load', async () => {
+    delete window.YT;
+    renderPlayerApp('v1');
+    await screen.findByRole('heading', { level: 1, name: 'JavaScript in 100 Seconds' });
+    const script = document.querySelector('script[data-sift-youtube-api]');
+    expect(script).toBeTruthy();
+    act(() => {
+      script.dispatchEvent(new Event('error'));
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not load the YouTube player.');
+    script.remove();
+  });
+
+  it('saves progress every 5 seconds while playing', async () => {
+    const { calls } = await readyPlayer();
+    vi.useFakeTimers();
+    players[0].time = 12.7;
+    act(() => {
+      players[0].emitState(PLAYER_PLAYING);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+      await Promise.resolve();
+    });
+    const saves = calls.filter((c) => c.method === 'PATCH' && c.path === '/videos/v1/progress');
+    expect(saves.length).toBeGreaterThanOrEqual(1);
+    expect(saves[saves.length - 1].body).toEqual({ progress: 12, duration: 600 });
+    act(() => {
+      players[0].emitState(PLAYER_PAUSED);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+  });
+
+  it('saves progress on pause with the current time', async () => {
+    const { calls } = await readyPlayer();
+    act(() => {
+      players[0].emitState(PLAYER_PLAYING);
+    });
+    players[0].time = 130.8;
+    act(() => {
+      players[0].emitState(PLAYER_PAUSED);
+    });
+    await waitFor(() => {
+      const saves = calls.filter((c) => c.method === 'PATCH' && c.path === '/videos/v1/progress');
+      expect(saves.some((c) => c.body.progress === 130)).toBe(true);
+    });
+    const save = calls.find((c) => c.method === 'PATCH' && c.path === '/videos/v1/progress' && c.body.progress === 130);
+    expect(save.body).toEqual({ progress: 130, duration: 600 });
+  });
+
+  it('saves progress when the player unmounts and destroys the player', async () => {
+    const { calls, unmount } = await readyPlayer();
+    players[0].time = 77.2;
+    unmount();
+    const save = calls.find((c) => c.method === 'PATCH' && c.path === '/videos/v1/progress');
+    expect(save.body).toEqual({ progress: 77, duration: 600 });
+    expect(save.options.keepalive).toBe(true);
+    expect(players[0].destroyed).toBe(true);
+  });
+
+  it('pauses the video and saves progress when the tab becomes hidden', async () => {
+    const { calls } = await readyPlayer();
+    act(() => {
+      players[0].emitState(PLAYER_PLAYING);
+    });
+    players[0].time = 45.6;
+    const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(players[0].paused).toBe(true);
+    await waitFor(() => {
+      const saves = calls.filter((c) => c.method === 'PATCH' && c.path === '/videos/v1/progress');
+      expect(saves.some((c) => c.body.progress === 45)).toBe(true);
+    });
+    hiddenSpy.mockRestore();
+  });
+
+  it('updates the progress bar while playing', async () => {
+    await readyPlayer();
     expect(screen.getByRole('progressbar', { name: 'Watch progress' }).getAttribute('aria-valuenow')).toBe('42');
-    expect(screen.getByRole('button', { name: 'Mark watched' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('heading', { name: 'Notes' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add note' })).toBeTruthy();
-    expect(screen.getByText('00:42')).toBeTruthy();
-    expect(screen.getByText('01:35')).toBeTruthy();
-    expect(screen.getByText('Variables hold values. Use const by default.')).toBeTruthy();
+    vi.useFakeTimers();
+    players[0].time = 300;
+    act(() => {
+      players[0].emitState(PLAYER_PLAYING);
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByRole('progressbar', { name: 'Watch progress' }).getAttribute('aria-valuenow')).toBe('50');
   });
 
-  it('toggles watched locally', () => {
-    renderPlayer();
+  it('auto-marks the video watched when a save reaches 95%', async () => {
+    const routes = videoRoutes({
+      'PATCH /videos/v1/progress': (request) => ({
+        status: 200,
+        body: {
+          video: {
+            ...VIDEO,
+            progress: request.body.progress,
+            duration: 600,
+            watched: request.body.progress >= 570,
+          },
+        },
+      }),
+    });
+    await readyPlayer(routes);
+    act(() => {
+      players[0].emitState(PLAYER_PLAYING);
+    });
+    players[0].time = 570;
+    act(() => {
+      players[0].emitState(PLAYER_PAUSED);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mark unwatched' }).getAttribute('aria-pressed')).toBe('true'),
+    );
+  });
+
+  it('toggles watched through PATCH /videos/:id/watch', async () => {
+    const { calls } = await readyPlayer();
+    const toggle = screen.getByRole('button', { name: 'Mark watched' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mark unwatched' }).getAttribute('aria-pressed')).toBe('true'),
+    );
+    expect(calls.some((c) => c.method === 'PATCH' && c.path === '/videos/v1/watch')).toBe(true);
+  });
+
+  it('keeps the watched state and shows an error when the toggle fails', async () => {
+    await readyPlayer({
+      ...videoRoutes(),
+      'PATCH /videos/v1/watch': {
+        status: 500,
+        body: { error: { code: 'SERVER_ERROR', message: 'Could not update this video.' } },
+      },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Mark watched' }));
-    const toggle = screen.getByRole('button', { name: 'Mark unwatched' });
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not update this video.');
+    expect(screen.getByRole('button', { name: 'Mark watched' }).getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('opens the note composer with the current timestamp and saves a note', () => {
-    renderPlayer();
+  it('shows the notes empty state and adds a local note at the current time', async () => {
+    await readyPlayer();
+    expect(screen.getByRole('heading', { name: 'No notes yet' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
     expect(screen.getByText('04:12')).toBeTruthy();
-    const textarea = screen.getByLabelText('Note');
-    fireEvent.change(textarea, { target: { value: 'New idea for revision' } });
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'New idea for revision' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
     expect(screen.getByText('New idea for revision')).toBeTruthy();
     expect(screen.queryByLabelText('Note')).toBeNull();
   });
 
-  it('closes the note composer on Cancel without saving', () => {
-    renderPlayer();
+  it('closes the note composer on Cancel without saving', async () => {
+    await readyPlayer();
     fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Draft' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -57,18 +354,18 @@ describe('Player page', () => {
     expect(screen.queryByText('Draft')).toBeNull();
   });
 
-  it('deletes a note locally', () => {
-    renderPlayer();
-    const noteItem = screen.getByText('Variables hold values. Use const by default.').closest('li');
-    fireEvent.click(within(noteItem).getByRole('button', { name: 'Delete note at 00:42' }));
-    expect(screen.queryByText('Variables hold values. Use const by default.')).toBeNull();
-    expect(screen.getByText('Functions return a value. Check the return type.')).toBeTruthy();
-  });
-
-  it('shows an error state with a back link when the video is missing', () => {
-    renderPlayer('missing');
-    expect(screen.getByRole('alert').textContent).toContain('not found');
-    expect(screen.getByRole('link', { name: 'Back to library' }).getAttribute('href')).toBe('/');
+  it('deletes a local note', async () => {
+    await readyPlayer();
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'First note' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Second note' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    const item = screen.getByText('First note').closest('li');
+    fireEvent.click(within(item).getByRole('button', { name: 'Delete note at 04:12' }));
+    expect(screen.queryByText('First note')).toBeNull();
+    expect(screen.getByText('Second note')).toBeTruthy();
   });
 });
 
@@ -81,8 +378,6 @@ function renderView(props) {
 }
 
 describe('PlayerView states', () => {
-  const video = SAMPLE_VIDEOS[0];
-
   it('shows a loading skeleton for the video', () => {
     renderView({ status: 'loading' });
     const status = screen.getByRole('status');
@@ -90,30 +385,37 @@ describe('PlayerView states', () => {
     expect(status.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
   });
 
+  it('shows the player placeholder, progress, watched toggle, and notes', () => {
+    renderView({
+      status: 'ready',
+      video: VIDEO,
+      notes: NOTES,
+      currentTime: VIDEO.progress,
+      duration: VIDEO.duration,
+      onToggleWatched: () => {},
+      onAddNote: () => {},
+      onDeleteNote: () => {},
+    });
+    expect(screen.getByRole('img', { name: 'Video player' })).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Watch progress' }).getAttribute('aria-valuenow')).toBe('42');
+    expect(screen.getByText('00:42')).toBeTruthy();
+    expect(screen.getByText('01:35')).toBeTruthy();
+    expect(screen.getByText('Variables hold values. Use const by default.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mark watched' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('shows the notes empty state when there are no notes', () => {
     renderView({
       status: 'ready',
-      video,
+      video: VIDEO,
       notes: [],
-      currentTime: video.progress,
+      currentTime: VIDEO.progress,
+      duration: VIDEO.duration,
       onToggleWatched: () => {},
       onAddNote: () => {},
       onDeleteNote: () => {},
     });
     expect(screen.getByRole('heading', { name: 'No notes yet' })).toBeTruthy();
     expect(screen.getByText('Add one at the current time.')).toBeTruthy();
-  });
-
-  it('shows the sample notes with the sample player', () => {
-    renderView({
-      status: 'ready',
-      video,
-      notes: SAMPLE_NOTES,
-      currentTime: video.progress,
-      onToggleWatched: () => {},
-      onAddNote: () => {},
-      onDeleteNote: () => {},
-    });
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 });
