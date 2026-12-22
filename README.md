@@ -6,10 +6,10 @@ Sift is a personal learning library for YouTube videos. Save any YouTube link, o
 
 - **Account:** Sign up and log in with email + password. Each account has private data.
 - **Library:** Add a YouTube link and Sift fetches the title and thumbnail automatically. Search, mark watched, and delete videos.
-- **Playlists:** Create, rename, and delete playlists. One video can be in many playlists. Every user has a default **Learning** playlist that holds all videos not in another playlist. **Learning** cannot be deleted.
-- **Progress:** Sift saves your position every 5 seconds, on pause, on tab hide, and on close. It pauses when you switch tabs and marks a video complete at 95%.
-- **Notes:** Add a note at the current video time. Tap a note to jump to that time. Delete notes you no longer need.
-- **PWA:** Install Sift on Android or iOS. The app shell loads without network.
+- **Playlists:** Create, rename, and delete playlists. One video can be in many playlists. Every user has a default **Learning** playlist that holds all videos not in another playlist. **Learning** cannot be deleted. (API is done; the playlist screens still use local sample data until Stage 8.)
+- **Progress (planned):** Sift saves your position every 5 seconds, on pause, on tab hide, and on close. It pauses when you switch tabs and marks a video complete at 95%.
+- **Notes (planned):** Add a note at the current video time. Tap a note to jump to that time. Delete notes you no longer need.
+- **PWA (planned):** Install Sift on Android or iOS. The app shell loads without network.
 
 ## Tech Stack
 
@@ -98,18 +98,18 @@ sift/
 ├── client/              # React + Vite PWA frontend
 │   ├── public/          # Icons and manifest assets
 │   └── src/
-│       ├── components/  # ComingSoonModal, AppHeader, BottomNav (+ tests)
-│       ├── lib/         # apiFetch helper and useIsMobile hook (+ test)
-│       ├── pages/       # Login, Library, Playlists, Player
-│       └── test/        # Test setup and matchMedia fake
+│       ├── components/  # App shell, shared UI components, and tests
+│       ├── lib/         # apiFetch, AuthContext, sample data, useIsMobile
+│       ├── pages/       # Login, Library, Playlists, PlaylistDetail, Player
+│       └── test/        # Test setup, fetch mock, matchMedia fake
 ├── server/              # Hono backend
 │   ├── api/             # Vercel server entry
 │   ├── test/            # Vitest tests
 │   └── src/
-│       ├── lib/         # Database and env setup
+│       ├── lib/         # Database, env, validation, YouTube, video JSON helpers
 │       ├── middleware/  # Auth, error handler, rate limit
 │       ├── models/      # User, Video, Playlist, Note
-│       └── routes/      # API routes (only health so far)
+│       └── routes/      # health, auth, videos, playlists
 ├── docs/                # Product requirements (PRD)
 ├── report/              # Build checklist and mobile UI plan
 └── package.json         # Root scripts
@@ -117,24 +117,24 @@ sift/
 
 ## API Overview
 
-All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`. Only `GET /api/health` is implemented now. The other routes below are planned; follow `report/CHECKLIST.md` for build order.
+All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`. Health, auth, videos, and playlists routes are implemented. Notes routes are planned for Stage 11. `Library` is wired to the videos API; `Playlists`, `PlaylistDetail`, and `Player` still use local sample data until Stages 8, 10, and 12.
 
-| Method | Route | Purpose |
-| --- | --- | --- |
-| GET | `/api/health` | Health check |
-| POST | `/api/auth/signup` | Create an account |
-| POST | `/api/auth/login` | Log in and set a cookie |
-| POST | `/api/auth/logout` | Clear the session cookie |
-| GET | `/api/auth/me` | Get the current user |
-| GET / POST | `/api/videos` | List or add videos |
-| PATCH | `/api/videos/:id/watch` | Toggle watched state |
-| DELETE | `/api/videos/:id` | Delete a video and its notes |
-| GET / POST | `/api/playlists` | List or create playlists |
-| GET / PATCH / DELETE | `/api/playlists/:id` | View, rename, or delete a playlist |
-| POST | `/api/playlists/:id/videos` | Add a video to a playlist |
-| DELETE | `/api/playlists/:id/videos/:videoId` | Remove a video from a playlist |
-| GET / POST | `/api/videos/:id/notes` | List or add notes for a video |
-| DELETE | `/api/notes/:id` | Delete a note |
+| Method | Route | Purpose | Status |
+| --- | --- | --- | --- |
+| GET | `/api/health` | Health check | Implemented |
+| POST | `/api/auth/signup` | Create an account | Implemented |
+| POST | `/api/auth/login` | Log in and set a cookie | Implemented |
+| POST | `/api/auth/logout` | Clear the session cookie | Implemented |
+| GET | `/api/auth/me` | Get the current user | Implemented |
+| GET / POST | `/api/videos` | List or add videos | Implemented |
+| PATCH | `/api/videos/:id/watch` | Toggle watched state | Implemented |
+| DELETE | `/api/videos/:id` | Delete a video and its notes | Implemented |
+| GET / POST | `/api/playlists` | List or create playlists | Implemented |
+| GET / PATCH / DELETE | `/api/playlists/:id` | View, rename, or delete a playlist | Implemented |
+| POST | `/api/playlists/:id/videos` | Add a video to a playlist | Implemented |
+| DELETE | `/api/playlists/:id/videos/:videoId` | Remove a video from a playlist | Implemented |
+| GET / POST | `/api/videos/:id/notes` | List or add notes for a video | Planned |
+| DELETE | `/api/notes/:id` | Delete a note | Planned |
 
 ## Notes
 

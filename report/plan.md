@@ -1,6 +1,6 @@
 # Sift Mobile-First UI Plan
 
-Status: In progress (2026-12-22: backend Stages 1-4, M1 shell, auth UI M2.2/M3.1-M3.3, and Stage 5 page skeletons M2.1/M2.3-M2.9 done; next is M3.4-M3.6 Library wiring)
+Status: In progress (2026-12-22: backend Stages 1-4 and 7, M1 shell, auth UI M2.2/M3.1-M3.3, Stage 5 page skeletons M2.1/M2.3-M2.9, and Stage 6 Library wiring M3.4-M3.8 done and re-verified after Stage 7; server 121/121 and client 94/94 tests pass; next is Stage 8 Playlists UI M4.1-M4.7)
 Date: 2026-12-17
 Scope: Frontend only (`client/`). Backend routes and data model follow `docs/PRD.md`.
 
@@ -85,7 +85,8 @@ client/src/
 
 - Built in M1: `App.jsx`, `index.css`, `lib/useIsMobile.js`, `components/ComingSoonModal.jsx`, `components/AppHeader.jsx`, `components/BottomNav.jsx`.
 - Built in M3.1-M3.3: `lib/auth.jsx`, `pages/Login.jsx`, protected routes in `App.jsx`, account/logout in `components/AppHeader.jsx`.
-- Built in Stage 5 (M2.1, M2.3-M2.9): shared components `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`, `VideoCard`; mobile layouts for `Library`, `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` with local sample data in `lib/sampleData.js`. No API calls yet.
+- Built in Stage 5 (M2.1, M2.3-M2.9): shared components `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`, `VideoCard`; mobile layouts for `Library`, `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` with local sample data in `lib/sampleData.js`.
+- Built in Stage 6 (M3.4-M3.8): `Library.jsx` wired to `/api/videos` and `/api/videos/:id` routes (list, add, watch toggle, delete) through `lib/api.js`; add video sheet shows Learning as the default empty-value playlist option; other playlists are not wired yet and connect in Stage 8 Playlists UI. `Playlists`, `PlaylistDetail`, and `Player` still use local sample data.
 - Keep components small and local. Add a component only when two pages use it or the page gets hard to read.
 - No new runtime dependencies. Use React, React Router, Tailwind CSS v4, and `lucide-react`, as the PRD states. Test-only devDependencies (Vitest, jsdom, Testing Library) are allowed for client tests.
 
@@ -182,7 +183,7 @@ Define tokens in `client/src/index.css` instead of scattering hex values:
 
 ## 5. Implementation Phases
 
-Status: Phase 1 (mobile gate and shell), Phase 2 login/auth UI (M2.2, M3.1-M3.3), and the mobile page skeletons (Stage 5, M2.1/M2.3-M2.9) are done and re-verified on 2026-12-22 (server 93/93, client 86/86, build passes). Next is connecting the backend: Library wiring (M3.4-M3.6). See `report/CHECKLIST.md`.
+Status: Phase 1 (mobile gate and shell), Stage 5 mobile page skeletons (M2.1/M2.3-M2.9), Stage 6 auth/Library wiring (M2.2, M3.1-M3.8), and Stage 7 Playlists API (P4.1-P4.8) are done. On 2026-12-22 the full suites pass (server 121/121, client 94/94), the build passes, and a fresh browser smoke check covers the Stage 5 and Stage 6 pages. Next is Stage 8 Playlists UI (M4.1-M4.7). See `report/CHECKLIST.md`.
 
 1. **Mobile gate and shell**
    - Add `useIsMobile`, `ComingSoonModal`, `BottomNav`, `AppHeader`.

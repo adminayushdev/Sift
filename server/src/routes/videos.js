@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { connectDb } from '../lib/db.js';
 import { parseInput, readJson } from '../lib/validate.js';
+import { toVideoJson, videoIdOf } from '../lib/videoJson.js';
 import { fetchOEmbed, parseYouTubeId } from '../lib/youtube.js';
 import { requireAuth } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
@@ -17,24 +18,6 @@ const createSchema = z.object({
   url: z.string().trim().min(1, 'Paste a YouTube link'),
   playlistId: z.string().optional(),
 });
-
-function videoIdOf(video) {
-  return String(video.id ?? video._id);
-}
-
-function toVideoJson(video, playlistIds = []) {
-  const json = typeof video.toJSON === 'function' ? video.toJSON() : video;
-  return {
-    id: videoIdOf(video),
-    youtubeId: json.youtubeId,
-    url: json.url,
-    title: json.title,
-    thumbnail: json.thumbnail,
-    watched: Boolean(json.watched),
-    progress: json.progress ?? 0,
-    playlistIds,
-  };
-}
 
 async function playlistIdsForVideo(userId, videoId) {
   const playlists = await Playlist.find({ userId });

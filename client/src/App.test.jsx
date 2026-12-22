@@ -6,7 +6,10 @@ import { setMobile } from './test/matchMedia.js';
 import { mockFetch } from './test/fetch.js';
 
 const USER = { id: 'u1', email: 'ana@example.com' };
-const LOGGED_IN = { 'GET /auth/me': { status: 200, body: { user: USER } } };
+const LOGGED_IN = {
+  'GET /auth/me': { status: 200, body: { user: USER } },
+  'GET /videos': { status: 200, body: { videos: [] } },
+};
 const LOGGED_OUT = {
   'GET /auth/me': {
     status: 401,

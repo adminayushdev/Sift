@@ -4,7 +4,7 @@
 
 Sift is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, save progress, and write timestamped notes. It is a mobile-first PWA built with React 19 (Vite, JavaScript, Tailwind CSS v4) in `client/` and Hono on Vercel serverless functions in `server/`. Data lives in MongoDB Atlas (Mongoose) and rate limits use Upstash Redis.
 
-Stage 1 (backend foundation), Stage 2 (mobile gate and shell, M1), Stage 3 (auth API), Stage 4 (Library API), and Stage 5 (mobile page skeletons, M2.1/M2.3-M2.9) are done. The auth UI is wired too (M2.2, M3.1-M3.3): `AuthContext` in `client/src/lib/auth.jsx`, working Login/Signup page, protected routes, and header account/logout. Routes: `/api/health`, `/api/auth/*` (signup, login, logout, me), and `/api/videos` (list, add, watch toggle, delete). Client pages `Library`, `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` have Stage 5 mobile layouts with local sample data (`client/src/lib/sampleData.js`) and no API calls yet. Next tasks: M3.4-M3.8 (Stage 6, wire Library UI to `/api/videos`). Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
+Stage 1 (backend foundation), Stage 2 (mobile gate and shell, M1), Stage 3 (auth API), Stage 4 (Library API), Stage 5 (mobile page skeletons, M2.1/M2.3-M2.9), Stage 6 (connect auth and Library UI, M2.2 and M3.1-M3.8), and Stage 7 (Playlists API, P4.1-P4.8) are done. The auth UI is wired: `AuthContext` in `client/src/lib/auth.jsx`, working Login/Signup page, protected routes, and header account/logout. Routes: `/api/health`, `/api/auth/*` (signup, login, logout, me), `/api/videos` (list, add, watch toggle, delete), and `/api/playlists` (CRUD, add/remove videos). `Library` is wired to `/api/videos` through `apiFetch` (list, add video sheet with Learning as the default empty-value playlist option, live search, watched toggle, delete with confirm). The add video picker does not list other playlists yet; Stage 8 wires the playlist UI. `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` still have Stage 5 layouts with local sample data (`client/src/lib/sampleData.js`). Next tasks: M4.1-M4.7 (Stage 8, Playlists UI), then Stage 9-14. Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
 
 The app is mobile-only for now. Phone width (`< 768px`) gets the mobile UI. Tablet and desktop show a "Coming soon" modal (`ComingSoonModal`) and cannot use the app. Do not build desktop or tablet layouts until asked.
 
@@ -88,10 +88,10 @@ All routes are under `/api`.
 | GET / POST | `/api/videos` | Implemented |
 | PATCH | `/api/videos/:id/watch` | Implemented |
 | DELETE | `/api/videos/:id` | Implemented |
-| GET / POST | `/api/playlists` | Planned |
-| GET / PATCH / DELETE | `/api/playlists/:id` | Planned |
-| POST | `/api/playlists/:id/videos` | Planned |
-| DELETE | `/api/playlists/:id/videos/:videoId` | Planned |
+| GET / POST | `/api/playlists` | Implemented |
+| GET / PATCH / DELETE | `/api/playlists/:id` | Implemented |
+| POST | `/api/playlists/:id/videos` | Implemented |
+| DELETE | `/api/playlists/:id/videos/:videoId` | Implemented |
 | GET / POST | `/api/videos/:id/notes` | Planned |
 | DELETE | `/api/notes/:id` | Planned |
 
@@ -111,7 +111,7 @@ Client routes: `/` (Library), `/login`, `/playlists`, `/playlists/:id` (Playlist
 
 ## Testing instructions
 
-- Server tests use Vitest. Put test files in `server/test/*.test.js`. Run them with `npm --prefix server test`. Current test files: `health.test.js`, `models.test.js`, `auth.test.js`, `auth-routes.test.js`, `youtube.test.js`, `videos.test.js`, `error.test.js`, `ratelimit.test.js` (rate limit tests use a local fallback, not live Upstash). Route tests mock the Mongoose models and `connectDb`, so they never write to Atlas; oEmbed fetches are stubbed.
+- Server tests use Vitest. Put test files in `server/test/*.test.js`. Run them with `npm --prefix server test`. Current test files: `health.test.js`, `models.test.js`, `auth.test.js`, `auth-routes.test.js`, `youtube.test.js`, `videos.test.js`, `playlists.test.js`, `error.test.js`, `ratelimit.test.js` (rate limit tests use a local fallback, not live Upstash). Route tests mock the Mongoose models and `connectDb`, so they never write to Atlas; oEmbed fetches are stubbed.
 - Use Hono's `app.request(path, init)` to test routes without a running server.
 - Client tests use Vitest with jsdom and Testing Library. Put test files next to the code as `*.test.jsx` / `*.test.js`. Setup is in `client/src/test/setup.js`. Current test files: `App.test.jsx`, `components/AppHeader.test.jsx`, `components/BottomNav.test.jsx`, `components/ComingSoonModal.test.jsx`, `components/EmptyState.test.jsx`, `components/ErrorBanner.test.jsx`, `components/PageHeader.test.jsx`, `components/ProgressBar.test.jsx`, `components/Sheet.test.jsx`, `components/SkeletonCard.test.jsx`, `components/Spinner.test.jsx`, `components/VideoCard.test.jsx`, `lib/auth.test.jsx`, `lib/useIsMobile.test.js`, `pages/Library.test.jsx`, `pages/Login.test.jsx`, `pages/PlaylistDetail.test.jsx`, `pages/Playlists.test.jsx`, `pages/Player.test.jsx`. Fetch mocks in component tests use the `mockFetch` helper in `client/src/test/fetch.js`.
 - `window.matchMedia` is faked in `client/src/test/matchMedia.js`. Use `setMobile(true|false)` to change the viewport state live in tests; `resetMatchMedia()` runs before each test.
