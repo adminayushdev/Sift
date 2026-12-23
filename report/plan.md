@@ -1,6 +1,6 @@
 # Sift Mobile-First UI Plan
 
-Status: In progress (2026-12-22: backend Stages 1-4, 7, and 9, M1 shell, auth UI M2.2/M3.1-M3.3, Stage 5 page skeletons M2.1/M2.3-M2.9, Stage 6 Library wiring M3.4-M3.8, Stage 8 Playlists UI M4.1-M4.7, and Stage 10 Player UI M5.1-M5.6 are done; Stages 7-10 re-verified; server 132/132 and client 118/118 tests pass; next is Stage 11 Notes API)
+Status: In progress (2026-12-23: backend Stages 1-4, 7, 9, and 11, M1 shell, auth UI M2.2/M3.1-M3.3, Stage 5 page skeletons M2.1/M2.3-M2.9, Stage 6 Library wiring M3.4-M3.8, Stage 8 Playlists UI M4.1-M4.7, Stage 10 Player UI M5.1-M5.6, and Stage 12 Notes UI M6.1-M6.5 are done; Stages 11-12 verified; server 142/142 and client 125/125 tests pass; next is Stage 13 PWA and final mobile polish)
 Date: 2026-12-17
 Scope: Frontend only (`client/`). Backend routes and data model follow `docs/PRD.md`.
 
@@ -88,7 +88,8 @@ client/src/
 - Built in Stage 5 (M2.1, M2.3-M2.9): shared components `PageHeader`, `EmptyState`, `ErrorBanner`, `Spinner`, `SkeletonCard`, `Sheet`, `ProgressBar`, `VideoCard`; mobile layouts for `Library`, `Playlists`, `PlaylistDetail` (`/playlists/:id`), and `Player` with local sample data in `lib/sampleData.js`.
 - Built in Stage 6 (M3.4-M3.8): `Library.jsx` wired to `/api/videos` (list, add, watch toggle, delete) through `lib/api.js`.
 - Built in Stage 8 (M4.1-M4.7): `Playlists.jsx` and `PlaylistDetail.jsx` wired to `/api/playlists` (list, create, rename, delete, add/remove videos); `Library.jsx` playlist picker lists the user playlists from `/api/playlists`. `sampleData.js` removed.
-- Built in Stage 10 (M5.1-M5.6): `Player.jsx` wired to `/api/videos/:id`, YouTube IFrame player through `lib/youtubePlayer.js`, progress save/resume, auto-pause, 95% complete, watched toggle, and player links in `VideoCard`. Player notes stay local until Stage 12.
+- Built in Stage 10 (M5.1-M5.6): `Player.jsx` wired to `/api/videos/:id`, YouTube IFrame player through `lib/youtubePlayer.js`, progress save/resume, auto-pause, 95% complete, watched toggle, and player links in `VideoCard`.
+- Built in Stage 12 (M6.1-M6.5): `Player.jsx` notes wired to `GET/POST /api/videos/:id/notes` and `DELETE /api/notes/:id` (loading, empty, and error states with Retry, composer with prefilled current timestamp, timestamp tap seeks the player, delete with error banner on failure).
 - Keep components small and local. Add a component only when two pages use it or the page gets hard to read.
 - No new runtime dependencies. Use React, React Router, Tailwind CSS v4, and `lucide-react`, as the PRD states. Test-only devDependencies (Vitest, jsdom, Testing Library) are allowed for client tests.
 
@@ -185,7 +186,7 @@ Define tokens in `client/src/index.css` instead of scattering hex values:
 
 ## 5. Implementation Phases
 
-Status: Phase 1 (mobile gate and shell), Stage 5 mobile page skeletons (M2.1/M2.3-M2.9), Stage 6 auth/Library wiring (M2.2, M3.1-M3.8), Stage 7 Playlists API (P4.1-P4.8), Stage 8 Playlists UI (M4.1-M4.7), Stage 9 progress API (P5.1-P5.4), and Stage 10 Player UI (M5.1-M5.6) are done. On 2026-12-22 the full suites pass (server 132/132, client 118/118), `npm --prefix server run check` and `npm run build` pass, browser checks cover the Playlists UI and Player pages, and Stages 7-10 were re-verified against the code and tests (live curl and browser checks were not repeated in the re-verification pass; the Library "Add to playlist" menu item is still not wired). Next is Stage 11 Notes API (P6.1-P6.4), then Stage 12 Notes UI. See `report/CHECKLIST.md`.
+Status: Phase 1 (mobile gate and shell), stages 3-12 (auth API/UI, Library API/UI, Playlists API/UI, Player progress API/UI, and Notes API/UI) are done. On 2026-12-23 the full suites pass (server 142/142 in 10 files, client 125/125 in 19 files), `npm --prefix server run check` and `npm run build` pass, live curl checks cover the notes routes, and a live `agent-browser` check at 390x844 covers Player notes (empty state, add, reload persistence, seek, delete). Stages 11-12 were verified against tests and live checks, and all Stages 1-12 items were re-verified on 2026-12-23 against the code, tests, and checklist (server 142/142, client 125/125, server check and build exit 0; only P0.8 stays open until Stage 14). The Library "Add to playlist" menu item is still not wired. Next is Stage 13 PWA and final mobile polish, then Stage 14 deploy. See `report/CHECKLIST.md`.
 
 1. **Mobile gate and shell**
    - Add `useIsMobile`, `ComingSoonModal`, `BottomNav`, `AppHeader`.

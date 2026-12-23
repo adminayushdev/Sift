@@ -14,7 +14,7 @@ Out of scope for MVP: Google login.
 - **Status:** `[ ]` = not done, `[x]` = done and tested.
 - **Tests:** server tests use Vitest in `server/test/*.test.js`. Client tests use Vitest in `client/src/**/*.test.jsx`. Run all with `npm test`. Real viewport and visual checks use the browser (`agent-browser`).
 
-## Current Status (2026-12-22)
+## Current Status (2026-12-23)
 
 - Phase 0 local items are verified (2026-12-17): `server/.env` has all required keys and values (`MONGODB_URI` uses DB `sift`, `JWT_SECRET` is 64 chars, `CLIENT_URL=http://localhost:5173`, `PORT=3001`), MongoDB connect succeeds, Upstash Redis `ping` returns `PONG`, client at `http://localhost:5173` returns 200, and `GET /api/health` returns 200 `{"status":"ok"}`. Vercel env vars are still pending deploy.
 - **Stage 1 (Backend foundation) is done and tested (2026-12-17).** Models `User`, `Video`, `Playlist`, `Note` are in `server/src/models/`. `requireAuth` now rejects a token with no `userId`. Server Vitest suite: 39 tests pass. `npm --prefix server run check` passes. Live checks: `/api/health` 200, 11th `/api/auth/*` request in a minute returns 429 `RATE_LIMITED`, `connectDb()` pings Atlas `sift` DB.
@@ -29,9 +29,12 @@ Out of scope for MVP: Google login.
 - **Stage 9 (Player progress API, P5.1-P5.4) is done and tested (2026-12-22).** `PATCH /api/videos/:id/progress` saves `{ progress, duration? }` in seconds for an own video: validates 0-86400 (`VALIDATION_ERROR`), clamps progress to duration, stores `duration`, and sets `watched: true` at 95% or more (it never unmarks); `GET /api/videos/:id` returns one own video with progress, duration, watched, and playlist ids; `Video` now has `duration` (default 0, min 0) and `toVideoJson` includes it. Server Vitest: 132 tests pass (9 files; 11 new in `videos.test.js`, 1 updated in `models.test.js`). `npm --prefix server run check` passes. Live API check: add 201 (progress 0, duration 0), PATCH progress 120/duration 600 returns 120/600, GET and `GET /api/videos` return 120/600, PATCH 570/600 marks watched true, reload GET keeps 570/watched true, negative progress returns 400 `VALIDATION_ERROR`, another user's GET and PATCH return 404 `NOT_FOUND`. Temp users and data were deleted from Atlas.
 - **Stage 10 (Player UI, M5.1-M5.6) is done and tested (2026-12-22).** `Player` is wired to `GET /api/videos/:id`; `client/src/lib/youtubePlayer.js` loads the YouTube IFrame API; the player starts at the saved progress (`start` playerVar), saves progress every 5 seconds while playing, on pause, on end, on tab hide, on page hide, and on unmount (`keepalive`), auto-pauses on tab hide, updates the live progress bar, and updates watched state from the save response so 95% marks complete; the watched toggle calls `PATCH /api/videos/:id/watch`; the title is single-line truncated; the back link goes to Library or to the playlist the user came from. `VideoCard` thumbnail and title now link to `/watch/:videoId` with the source path in router state. `Player.test.jsx`: 21 tests. Notes in the player are local only (empty state and local composer) until Stage 12. Client tests: 118 pass (19 files). Server tests: 132 pass. `npm --prefix server run check` and `npm run build` pass. Live browser check (agent-browser, 390x844): opening the video from Library loads the real YouTube iframe at saved progress (`start=120`, progress bar 56%); pressing Play and waiting saved progress 130 with duration 214; pausing the video stopped the progress bar and saved progress 157; reload resumed with `start=157` and progress 73%; opening from a playlist detail showed `Back to playlist` with the playlist href; a save at 205/214 marked the video watched (`Mark unwatched`, 96% on fresh open); at 320x568 `/watch/:videoId` has no horizontal scroll and all controls are at least 44px. Temp user and data were deleted from Atlas.
 - **Stages 7-10 re-verified (2026-12-22).** Fresh checks: `npm test` passes (server 132/132 in 9 files; client 118/118 in 19 files), `npm --prefix server run check` exit 0, `npm run build` exit 0. Code and test review confirms every item P4.1-P4.8, M4.1-M4.7, P5.1-P5.4, and M5.1-M5.6: default-first playlist list with counts, trimmed and unique names (`400 PLAYLIST_EXISTS`), Learning rename allowed and delete rejected (`400 DEFAULT_PLAYLIST`), deleting a playlist moves its videos to Learning without duplicates, cross-user playlist/video requests return 404, removing from Learning deletes the video, its notes, and all playlist links while other playlists keep the video, progress save validates 0-86400 and clamps to duration, 95% auto-marks watched and never unmarks, `GET /api/videos` and `GET /api/videos/:id` include `progress` and `duration`, the Playlists/PlaylistDetail/Library UI states are wired, and the Player uses the YouTube IFrame API with resume, 5-second saves, save on pause/tab hide/page hide/unmount, auto-pause, 95% complete, watched toggle, and back link to Library or playlist. Live curl and `agent-browser` checks were not repeated in this pass; the live notes above are the last recorded runs. Known gap: the `VideoCard` overflow menu shows an `Add to playlist` item in Library that only closes the menu and does nothing (add to another playlist from the playlist detail Add videos sheet; Add to playlist from Library is not wired yet).
-- Note routes do not exist yet. Player notes are local only until Stage 11-12. All other pages use the real API; `sampleData.js` is gone.
+- **Stage 11 (Notes API, P6.1-P6.4) is done and tested (2026-12-23).** Notes routes: `GET /api/videos/:id/notes` (own video notes sorted by `time` then `createdAt`), `POST /api/videos/:id/notes` (validates `{ time, text }`: time 0-86400, text trimmed non-blank max 2000, returns 201 `{ note }`), and `DELETE /api/notes/:id` (own note only, `{ ok: true }`). Cross-user video or note returns 404 `NOT_FOUND`; note JSON is `{ id, videoId, time, text }` via `server/src/lib/noteJson.js`. New routes are in `server/src/routes/videos.js` and `server/src/routes/notes.js` (mounted at `/api/notes`). Server Vitest: 142 tests pass (10 files; 10 new in `server/test/notes.test.js`). `npm --prefix server run check` passes. Live curl check with the test user: login 200, list notes `{ notes: [] }`, blank text 400 `VALIDATION_ERROR` `Write a note`, save note 201 (trimmed text), list returns the note, delete 200 `{ ok: true }`, list empty after delete, no cookie 401 `UNAUTHORIZED`. The test note was deleted from Atlas.
+- **Stage 12 (Notes UI, M6.1-M6.5) is done and tested (2026-12-23).** `Player.jsx` loads notes with `GET /api/videos/:id/notes` (loading skeleton, empty state, error banner with Retry), saves notes with `POST /api/videos/:id/notes` at the current timestamp (composer shows the prefilled timestamp, inline `Write a note` for blank text, keeps the composer open with the server error on failure, disables buttons with `Saving...` while saving), seeks the player when a note timestamp is tapped (`seekTo(time, true)` and updates the live time), and deletes notes with `DELETE /api/notes/:id` (error banner and note kept when delete fails). `Player.test.jsx`: 28 tests. Client Vitest: 125 tests pass (19 files). `npm run build` passes. Live browser check (agent-browser, 390x844): Player shows the `No notes yet` empty state; Add note opens the composer with `00:00`; saving shows the note with `Seek to 00:00` and `Delete note at 00:00`; reload keeps the note; a note at 00:30 changed the page from `0% watched` to `1% watched` when its timestamp was tapped; deleting returned to the empty state. The test note was deleted from Atlas.
+- **Stages 1-12 re-verified (2026-12-23).** Fresh checks: `npm test` exit 0 (server 142/142 in 10 files; client 125/125 in 19 files), `npm --prefix server run check` exit 0, `npm run build` exit 0. Code review confirms all Stage 1-12 items: all routes are mounted in `server/src/app.js` (`/api/auth`, `/api/playlists`, `/api/videos`, `/api/notes`, `/api/health`), every page (`Library`, `Playlists`, `PlaylistDetail`, `Player`) uses `apiFetch`, and no local-only note code or `sampleData.js` remains. Every checklist item through Stage 12 is checked except `P0.8` (deferred to Stage 14 / `P8.6`). Known gap: the `VideoCard` overflow menu `Add to playlist` item in Library is still not wired. Live curl and `agent-browser` checks were not repeated in this pass; the Stage 11-12 live checks above are the last recorded runs.
+- All pages use the real API; `sampleData.js` is gone.
 - `docs/tasks/PHASE_1_TASKS.md` was removed from this repo; the task list now lives in this file.
-- Next task: **P6.1** (Stage 11, Notes API): `GET /api/videos/:id/notes`, then P6.2-P6.4, then Stage 12 Notes UI (M6.1-M6.5).
+- Next task: **Stage 13** PWA and final mobile polish (P7.1-P7.7, M7.1-M7.3), then Stage 14 final test and deploy.
 
 ## Stage 0: Keys and env [DONE]
 
@@ -160,7 +163,7 @@ Needs Stage 4. The progress save route was added in P5.1 and is in the `AGENTS.m
 
 ## Stage 10: Player UI (PRD Phase 5 frontend / M5, P2) [FE]
 
-Needs Stage 9 and Stage 5. Notes stay local (no API) until Stage 12.
+Needs Stage 9 and Stage 5. Notes stayed local in this stage; Stage 12 wires them to the API.
 
 - [x] M5.1 Player uses YouTube IFrame Player API for `/watch/:videoId` with loading and error states
 - [x] M5.2 Save progress every 5 seconds, on pause, tab hide, and close; resume from saved position
@@ -173,20 +176,20 @@ Needs Stage 9 and Stage 5. Notes stay local (no API) until Stage 12.
 
 Needs Stage 4.
 
-- [ ] P6.1 `GET /api/videos/:id/notes`: notes for current user and video, sorted by time or newest
-- [ ] P6.2 `POST /api/videos/:id/notes`: validate time + text, text required and trimmed, save per user and video
-- [ ] P6.3 `DELETE /api/notes/:id`: delete own note only
-- [ ] P6.4 Verify with curl: notes save per user and video, another user's note cannot be deleted, empty text returns 400
+- [x] P6.1 `GET /api/videos/:id/notes`: notes for current user and video, sorted by time or newest
+- [x] P6.2 `POST /api/videos/:id/notes`: validate time + text, text required and trimmed, save per user and video
+- [x] P6.3 `DELETE /api/notes/:id`: delete own note only
+- [x] P6.4 Verify with curl: notes save per user and video, another user's note cannot be deleted, empty text returns 400
 
 ## Stage 12: Notes UI (M6, P2) [FE]
 
 Needs Stage 11 and Stage 10.
 
-- [ ] M6.1 Notes list wired to `GET /api/videos/:id/notes` with loading, empty, and error states
-- [ ] M6.2 Add note composer: current timestamp prefilled, text field, saves with `POST /api/videos/:id/notes`
-- [ ] M6.3 Tap timestamp chip seeks player to that time; delete note with `DELETE /api/notes/:id`
-- [ ] M6.4 Verify: notes per user and video, seek, delete
-- [ ] M6.5 Check off matching Phase 6 items in this file
+- [x] M6.1 Notes list wired to `GET /api/videos/:id/notes` with loading, empty, and error states
+- [x] M6.2 Add note composer: current timestamp prefilled, text field, saves with `POST /api/videos/:id/notes`
+- [x] M6.3 Tap timestamp chip seeks player to that time; delete note with `DELETE /api/notes/:id`
+- [x] M6.4 Verify: notes per user and video, seek, delete
+- [x] M6.5 Check off matching Phase 6 items in this file
 
 ## Stage 13: PWA and final mobile polish (PRD Phase 7 / M7, P2) [FE]
 

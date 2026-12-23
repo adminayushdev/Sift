@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { connectDb } from '../lib/db.js';
 import { parseInput, readJson } from '../lib/validate.js';
+import { toNoteJson } from '../lib/noteJson.js';
 import { toVideoJson, videoIdOf } from '../lib/videoJson.js';
 import { fetchOEmbed, parseYouTubeId } from '../lib/youtube.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -17,6 +18,19 @@ videos.use('*', requireAuth);
 const createSchema = z.object({
   url: z.string().trim().min(1, 'Paste a YouTube link'),
   playlistId: z.string().optional(),
+});
+
+const noteSchema = z.object({
+  time: z
+    .number()
+    .finite()
+    .min(0, 'Time must be 0 or more')
+    .max(86400, 'Time is too large'),
+  text: z
+    .string()
+    .trim()
+    .min(1, 'Write a note')
+    .max(2000, 'Note is too long'),
 });
 
 const progressSchema = z.object({
@@ -123,6 +137,42 @@ videos.get('/:id', async (c) => {
   }
   const playlistIds = await playlistIdsForVideo(userId, id);
   return c.json({ video: toVideoJson(video, playlistIds) });
+});
+
+async function findOwnVideo(userId, id) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  const video = await Video.findOne({ _id: id, userId });
+  if (!video) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  return video;
+}
+
+videos.get('/:id/notes', async (c) => {
+  const id = c.req.param('id');
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  await connectDb();
+  const userId = c.get('userId');
+  await findOwnVideo(userId, id);
+  const list = await Note.find({ userId, videoId: id }).sort({ time: 1, createdAt: 1 });
+  return c.json({ notes: list.map((note) => toNoteJson(note)) });
+});
+
+videos.post('/:id/notes', async (c) => {
+  const id = c.req.param('id');
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(404, 'NOT_FOUND', 'Video not found');
+  }
+  const input = parseInput(noteSchema, await readJson(c));
+  await connectDb();
+  const userId = c.get('userId');
+  await findOwnVideo(userId, id);
+  const note = await Note.create({ userId, videoId: id, time: input.time, text: input.text });
+  return c.json({ note: toNoteJson(note) }, 201);
 });
 
 videos.patch('/:id/progress', async (c) => {

@@ -32,6 +32,7 @@ class FakePlayer {
     this.time = 0;
     this.paused = false;
     this.destroyed = false;
+    this.seeks = [];
     players.push(this);
   }
   getCurrentTime() {
@@ -44,6 +45,10 @@ class FakePlayer {
     this.paused = true;
   }
   playVideo() {}
+  seekTo(time, allowSeekAhead) {
+    this.time = time;
+    this.seeks.push({ time, allowSeekAhead });
+  }
   destroy() {
     this.destroyed = true;
   }
@@ -61,6 +66,13 @@ const PLAYER_PAUSED = 2;
 function videoRoutes(overrides = {}, video = VIDEO) {
   return {
     'GET /videos/v1': { status: 200, body: { video } },
+    'GET /videos/v1/notes': { status: 200, body: { notes: [] } },
+    'POST /videos/v1/notes': (request) => ({
+      status: 201,
+      body: { note: { id: 'note-9', videoId: 'v1', ...request.body } },
+    }),
+    'DELETE /notes/note-1': { status: 200, body: { ok: true } },
+    'DELETE /notes/note-2': { status: 200, body: { ok: true } },
     'PATCH /videos/v1/watch': { status: 200, body: { video: { ...video, watched: true } } },
     'PATCH /videos/v1/progress': (request) => ({
       status: 200,
@@ -334,38 +346,147 @@ describe('Player page', () => {
     expect(screen.getByRole('button', { name: 'Mark watched' }).getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('shows the notes empty state and adds a local note at the current time', async () => {
-    await readyPlayer();
-    expect(screen.getByRole('heading', { name: 'No notes yet' })).toBeTruthy();
+  it('shows the notes empty state and saves a note at the current time through POST', async () => {
+    const { calls } = await readyPlayer();
+    expect(await screen.findByRole('heading', { name: 'No notes yet' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
     expect(screen.getByText('04:12')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'New idea for revision' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
-    expect(screen.getByText('New idea for revision')).toBeTruthy();
+    expect(await screen.findByText('New idea for revision')).toBeTruthy();
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/videos/v1/notes');
+    expect(post.body).toEqual({ time: 252, text: 'New idea for revision' });
     expect(screen.queryByLabelText('Note')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Seek to 04:12' })).toBeTruthy();
+  });
+
+  it('loads notes from GET /videos/:id/notes', async () => {
+    const { calls } = await readyPlayer({
+      ...videoRoutes(),
+      'GET /videos/v1/notes': { status: 200, body: { notes: NOTES } },
+    });
+    expect(await screen.findByText(NOTES[0].text)).toBeTruthy();
+    expect(screen.getByText(NOTES[1].text)).toBeTruthy();
+    expect(calls.some((c) => c.method === 'GET' && c.path === '/videos/v1/notes')).toBe(true);
+  });
+
+  it('shows a notes loading state, then an error with Retry', async () => {
+    let resolveNotes;
+    const pending = new Promise((resolve) => {
+      resolveNotes = resolve;
+    });
+    renderPlayerApp('v1', {
+      ...videoRoutes(),
+      'GET /videos/v1/notes': () => pending,
+    });
+    await screen.findByRole('heading', { level: 1, name: 'JavaScript in 100 Seconds' });
+    expect(await screen.findByText('Loading notes...')).toBeTruthy();
+    await act(async () => {
+      resolveNotes({
+        status: 500,
+        body: { error: { code: 'SERVER_ERROR', message: 'Could not load notes.' } },
+      });
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not load notes.');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  it('reloads notes on Retry after a notes error', async () => {
+    let shouldFail = true;
+    const { calls } = await readyPlayer({
+      ...videoRoutes(),
+      'GET /videos/v1/notes': () =>
+        shouldFail
+          ? { status: 500, body: { error: { code: 'SERVER_ERROR', message: 'Could not load notes.' } } }
+          : { status: 200, body: { notes: NOTES } },
+    });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    shouldFail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(NOTES[0].text)).toBeTruthy();
+    expect(calls.filter((c) => c.method === 'GET' && c.path === '/videos/v1/notes')).toHaveLength(2);
+  });
+
+  it('rejects a blank note inline and does not call POST', async () => {
+    const { calls } = await readyPlayer();
+    await screen.findByRole('heading', { name: 'No notes yet' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Write a note');
+    expect(screen.getByLabelText('Note')).toBeTruthy();
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/videos/v1/notes')).toBe(false);
+  });
+
+  it('keeps the composer open with the server error when saving a note fails', async () => {
+    await readyPlayer({
+      ...videoRoutes(),
+      'POST /videos/v1/notes': {
+        status: 500,
+        body: { error: { code: 'SERVER_ERROR', message: 'Could not save this note.' } },
+      },
+    });
+    await screen.findByRole('heading', { name: 'No notes yet' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Keep this text' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not save this note.');
+    expect(screen.getByLabelText('Note').value).toBe('Keep this text');
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeTruthy();
   });
 
   it('closes the note composer on Cancel without saving', async () => {
-    await readyPlayer();
+    const { calls } = await readyPlayer();
+    await screen.findByRole('heading', { name: 'No notes yet' });
     fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Draft' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByLabelText('Note')).toBeNull();
     expect(screen.queryByText('Draft')).toBeNull();
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/videos/v1/notes')).toBe(false);
   });
 
-  it('deletes a local note', async () => {
-    await readyPlayer();
-    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'First note' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Second note' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
-    const item = screen.getByText('First note').closest('li');
-    fireEvent.click(within(item).getByRole('button', { name: 'Delete note at 04:12' }));
-    expect(screen.queryByText('First note')).toBeNull();
-    expect(screen.getByText('Second note')).toBeTruthy();
+  it('seeks the player when a note timestamp is tapped', async () => {
+    await readyPlayer({
+      ...videoRoutes(),
+      'GET /videos/v1/notes': { status: 200, body: { notes: NOTES } },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Seek to 00:42' }));
+    expect(players[0].seeks).toEqual([{ time: 42, allowSeekAhead: true }]);
+    expect(screen.getByRole('progressbar', { name: 'Watch progress' }).getAttribute('aria-valuenow')).toBe('7');
+  });
+
+  it('deletes a note through DELETE /notes/:id', async () => {
+    const { calls } = await readyPlayer({
+      ...videoRoutes(),
+      'GET /videos/v1/notes': { status: 200, body: { notes: NOTES } },
+    });
+    await screen.findByText(NOTES[0].text);
+    const item = screen.getByText(NOTES[0].text).closest('li');
+    fireEvent.click(within(item).getByRole('button', { name: 'Delete note at 00:42' }));
+    await waitFor(() => expect(screen.queryByText(NOTES[0].text)).toBeNull());
+    expect(screen.getByText(NOTES[1].text)).toBeTruthy();
+    expect(calls.some((c) => c.method === 'DELETE' && c.path === '/notes/note-1')).toBe(true);
+  });
+
+  it('keeps the note and shows an error when delete fails', async () => {
+    await readyPlayer({
+      ...videoRoutes(),
+      'GET /videos/v1/notes': { status: 200, body: { notes: NOTES } },
+      'DELETE /notes/note-1': {
+        status: 500,
+        body: { error: { code: 'SERVER_ERROR', message: 'Could not delete this note.' } },
+      },
+    });
+    await screen.findByText(NOTES[0].text);
+    const item = screen.getByText(NOTES[0].text).closest('li');
+    fireEvent.click(within(item).getByRole('button', { name: 'Delete note at 00:42' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not delete this note.');
+    expect(screen.getByText(NOTES[0].text)).toBeTruthy();
   });
 });
 

@@ -8,7 +8,7 @@ Sift is a personal learning library for YouTube videos. Save any YouTube link, o
 - **Library:** Add a YouTube link and Sift fetches the title and thumbnail automatically. Search, mark watched, and delete videos.
 - **Playlists:** Create, rename, and delete playlists. One video can be in many playlists. Every user has a default **Learning** playlist. If no playlist is chosen, a new video goes to **Learning**, and deleting a playlist moves its videos to **Learning**. **Learning** cannot be deleted.
 - **Progress:** Sift saves your position every 5 seconds, on pause, on tab hide, and on close. It pauses when you switch tabs and marks a video complete at 95%.
-- **Notes (planned):** Add a note at the current video time. Tap a note to jump to that time. Delete notes you no longer need. (The player shows a local notes skeleton until Stage 12.)
+- **Notes:** Add a note at the current video time. Tap a note to jump to that time. Delete notes you no longer need.
 - **PWA (planned):** Install Sift on Android or iOS. The app shell loads without network.
 
 ## Tech Stack
@@ -106,10 +106,10 @@ sift/
 │   ├── api/             # Vercel server entry
 │   ├── test/            # Vitest tests
 │   └── src/
-│       ├── lib/         # Database, env, validation, YouTube, video JSON helpers
+│       ├── lib/         # Database, env, validation, YouTube, video and note JSON helpers
 │       ├── middleware/  # Auth, error handler, rate limit
 │       ├── models/      # User, Video, Playlist, Note
-│       └── routes/      # health, auth, videos, playlists
+│       └── routes/      # health, auth, videos, playlists, notes
 ├── docs/                # Product requirements (PRD)
 ├── report/              # Build checklist and mobile UI plan
 └── package.json         # Root scripts
@@ -117,7 +117,7 @@ sift/
 
 ## API Overview
 
-All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`. Health, auth, videos, and playlists routes are implemented. Notes routes are planned for Stage 11. `Library`, `Playlists`, `PlaylistDetail`, and `Player` use the real API; player notes stay local until Stage 12.
+All routes live under `/api`. Errors use the shape `{ "error": { "code", "message" } }`. Health, auth, videos, playlists, and notes routes are implemented. `Library`, `Playlists`, `PlaylistDetail`, and `Player` use the real API.
 
 | Method | Route | Purpose | Status |
 | --- | --- | --- | --- |
@@ -135,8 +135,8 @@ All routes live under `/api`. Errors use the shape `{ "error": { "code", "messag
 | GET / PATCH / DELETE | `/api/playlists/:id` | View, rename, or delete a playlist | Implemented |
 | POST | `/api/playlists/:id/videos` | Add a video to a playlist | Implemented |
 | DELETE | `/api/playlists/:id/videos/:videoId` | Remove a video from a playlist | Implemented |
-| GET / POST | `/api/videos/:id/notes` | List or add notes for a video | Planned |
-| DELETE | `/api/notes/:id` | Delete a note | Planned |
+| GET / POST | `/api/videos/:id/notes` | List or add notes for a video | Implemented |
+| DELETE | `/api/notes/:id` | Delete a note | Implemented |
 
 ## Notes
 
