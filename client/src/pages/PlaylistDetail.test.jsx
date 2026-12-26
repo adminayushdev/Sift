@@ -144,7 +144,11 @@ describe('PlaylistDetail page', () => {
         name: 'More actions for CSS Grid Layout Crash Course for Beginners',
       }),
     );
-    fireEvent.click(within(card).getByRole('menuitem', { name: 'Remove from playlist' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
+        name: 'Remove from playlist',
+      }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Remove from playlist?' });
     expect(dialog.textContent).toContain('The video stays in your library.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -169,7 +173,11 @@ describe('PlaylistDetail page', () => {
     fireEvent.click(
       within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
     );
-    fireEvent.click(within(card).getByRole('menuitem', { name: 'Remove from playlist' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
+        name: 'Remove from playlist',
+      }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Remove from Learning?' });
     expect(dialog.textContent).toContain('deleted from your library');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -196,7 +204,11 @@ describe('PlaylistDetail page', () => {
         name: 'More actions for CSS Grid Layout Crash Course for Beginners',
       }),
     );
-    fireEvent.click(within(card).getByRole('menuitem', { name: 'Remove from playlist' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
+        name: 'Remove from playlist',
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not remove this video.');

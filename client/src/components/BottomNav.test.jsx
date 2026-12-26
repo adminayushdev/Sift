@@ -18,7 +18,7 @@ describe('BottomNav', () => {
     const links = screen.getAllByRole('link');
     expect(nav.contains(links[0])).toBe(true);
     expect(links.map((link) => link.textContent)).toEqual(['Library', 'Playlists', 'Account']);
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/playlists', '/login']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/playlists', '/account']);
   });
 
   it('marks the current tab as active', () => {

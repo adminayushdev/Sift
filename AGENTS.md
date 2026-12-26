@@ -4,17 +4,16 @@
 
 Sift is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, save progress, and write timestamped notes. It is a mobile-first PWA built with React 19 (Vite, JavaScript, Tailwind CSS v4) in `client/` and Hono on Vercel serverless functions in `server/`. Data lives in MongoDB Atlas (Mongoose) and rate limits use Upstash Redis.
 
-Stages 1-12 are done: backend foundation, mobile gate and shell (M1), auth API, Library API, mobile page skeletons (Stage 5), auth and Library wiring (Stage 6), Playlists API (Stage 7), Playlists UI (Stage 8), Player progress API (Stage 9), Player UI (Stage 10), Notes API (Stage 11), and Notes UI (Stage 12). The auth UI is wired: `AuthContext` in `client/src/lib/auth.jsx`, working Login/Signup page, protected routes, and header account/logout. Routes: `/api/health`, `/api/auth/*` (signup, login, logout, me), `/api/videos` (list, add, get one, watch toggle, progress save, delete, list notes, add note), `/api/notes/:id` (delete note), and `/api/playlists` (CRUD, add/remove videos). `Library` is wired to `/api/videos` and `/api/playlists` through `apiFetch` (list, add video sheet with playlist picker, live search, watched toggle, delete with confirm). `Playlists` and `PlaylistDetail` (`/playlists/:id`) are wired to `/api/playlists` (list with counts, create, rename, delete, add/remove videos). `Player` (`/watch/:videoId`) uses the YouTube IFrame Player API through `client/src/lib/youtubePlayer.js`, resumes from saved progress, saves progress every 5 seconds and on pause/tab hide/page hide/unmount, auto-pauses on tab hide, auto-marks watched at 95%, and wires the watched toggle. `Player` notes use `/api/videos/:id/notes` and `/api/notes/:id` (list with loading/empty/error states, add at the current timestamp, seek on timestamp tap, delete). `VideoCard` links to the player. Known gap: the `VideoCard` overflow menu shows an `Add to playlist` item in Library that only closes the menu (it is not wired; add videos to another playlist from the playlist detail Add videos sheet). Stages 11-12 were verified on 2026-12-23: server 142/142 and client 125/125 tests pass, server check and build pass. `client/src/lib/sampleData.js` was removed. Next tasks: Stage 13 PWA and final mobile polish, then Stage 14 deploy. Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
+Stages 1-12 are done and the 3 open issues are fixed: auth, Library, Playlists, the Player (progress, resume, watched toggle), timestamped notes, the `/account` page, and the PWA manifest, icons, and service worker (`dist/sw.js`). Stage 13 is open on 4 install/offline items (`P7.4`-`P7.7`) and `M7.2`, which need a real phone or a final browser pass. Server 144/144 and client 140/140 tests pass. Next: finish Stage 13 and do Stage 14 deploy. Open checks are in `report/issue.md`. Follow the stage order in `report/CHECKLIST.md`, the requirements in `docs/PRD.md`, and the mobile UI plan in `report/plan.md`.
 
 The app is mobile-only for now. Phone width (`< 768px`) gets the mobile UI. Tablet and desktop show a "Coming soon" modal (`ComingSoonModal`) and cannot use the app. Do not build desktop or tablet layouts until asked.
-
-Snapshot: a single file, not dynamically updated. Confirm against the repo.
 
 ## Must-read documents
 
 - `docs/PRD.md` - product requirements, scope, data rules, and non-functional requirements.
-- `report/plan.md` - mobile-first UI plan: gate, component tree, design tokens, screen designs, and implementation phases M1-M7.
-- `report/CHECKLIST.md` - ordered build plan and current status. It has Stages 0-14 (PRD phases 0-8 and mobile phases M1-M7 mixed in dependency order). Work top to bottom; task IDs like `P1.1` or `M1.1` stay stable. It is the single task list (`docs/tasks/` no longer exists).
+- `report/plan.md` - mobile-first UI plan: gate, component tree, design tokens, and screen designs.
+- `report/issue.md` - fixed issues and the open checks.
+- `report/CHECKLIST.md` - open tasks only (Stage 13 checks and Stage 14 deploy). Stages 0-12 and the code fixes are done. Task IDs stay stable (`P7.4`, `M7.2`, ...).
 
 ## Setup commands
 
@@ -99,7 +98,7 @@ All routes are under `/api`.
 
 `PATCH /api/videos/:id/progress` takes `{ progress, duration? }` in seconds (0-86400), clamps progress to duration, stores `duration` on the video, and sets `watched: true` when progress is at least 95% of duration. `Video.duration` defaults to 0 and `toVideoJson` includes it. Note routes: `GET /api/videos/:id/notes` returns `{ notes }` for the own video sorted by `time` (then `createdAt`); `POST /api/videos/:id/notes` takes `{ time, text }` (time 0-86400, text trimmed non-blank, max 2000) and returns 201 `{ note }`; `DELETE /api/notes/:id` deletes an own note and returns `{ ok: true }`. Notes for another user's video or note return 404 `NOT_FOUND`. Note JSON is `{ id, videoId, time, text }` via `server/src/lib/noteJson.js`.
 
-Client routes: `/` (Library), `/login`, `/playlists`, `/playlists/:id` (PlaylistDetail), `/watch/:videoId` (Player).
+Client routes: `/` (Library), `/login`, `/account` (Account), `/playlists`, `/playlists/:id` (PlaylistDetail), `/watch/:videoId` (Player).
 
 ## Mobile UI conventions
 
@@ -115,7 +114,7 @@ Client routes: `/` (Library), `/login`, `/playlists`, `/playlists/:id` (Playlist
 
 - Server tests use Vitest. Put test files in `server/test/*.test.js`. Run them with `npm --prefix server test`. Current test files: `health.test.js`, `models.test.js`, `auth.test.js`, `auth-routes.test.js`, `youtube.test.js`, `videos.test.js`, `playlists.test.js`, `notes.test.js`, `error.test.js`, `ratelimit.test.js` (rate limit tests use a local fallback, not live Upstash). Route tests mock the Mongoose models and `connectDb`, so they never write to Atlas; oEmbed fetches are stubbed. Notes route tests live in `server/test/notes.test.js` (10 tests).
 - Use Hono's `app.request(path, init)` to test routes without a running server.
-- Client tests use Vitest with jsdom and Testing Library. Put test files next to the code as `*.test.jsx` / `*.test.js`. Setup is in `client/src/test/setup.js`. Current test files: `App.test.jsx`, `components/AppHeader.test.jsx`, `components/BottomNav.test.jsx`, `components/ComingSoonModal.test.jsx`, `components/EmptyState.test.jsx`, `components/ErrorBanner.test.jsx`, `components/PageHeader.test.jsx`, `components/ProgressBar.test.jsx`, `components/Sheet.test.jsx`, `components/SkeletonCard.test.jsx`, `components/Spinner.test.jsx`, `components/VideoCard.test.jsx`, `lib/auth.test.jsx`, `lib/useIsMobile.test.js`, `pages/Library.test.jsx`, `pages/Login.test.jsx`, `pages/PlaylistDetail.test.jsx`, `pages/Playlists.test.jsx`, `pages/Player.test.jsx`. Fetch mocks in component tests use the `mockFetch` helper in `client/src/test/fetch.js`. Player tests fake the YouTube IFrame API with a `window.YT.Player` stub, so they never load YouTube. Note: `server/dev.js` does not watch files; restart `npm run dev:server` after server route changes.
+- Client tests use Vitest with jsdom and Testing Library. Put test files next to the code as `*.test.jsx` / `*.test.js`. Setup is in `client/src/test/setup.js`. Current test files: `App.test.jsx`, `components/AppHeader.test.jsx`, `components/BottomNav.test.jsx`, `components/ComingSoonModal.test.jsx`, `components/EmptyState.test.jsx`, `components/ErrorBanner.test.jsx`, `components/PageHeader.test.jsx`, `components/ProgressBar.test.jsx`, `components/Sheet.test.jsx`, `components/SkeletonCard.test.jsx`, `components/Spinner.test.jsx`, `components/VideoCard.test.jsx`, `lib/api.test.js`, `lib/auth.test.jsx`, `lib/useIsMobile.test.js`, `pages/Account.test.jsx`, `pages/Library.test.jsx`, `pages/Login.test.jsx`, `pages/PlaylistDetail.test.jsx`, `pages/Playlists.test.jsx`, `pages/Player.test.jsx`. Fetch mocks in component tests use the `mockFetch` helper in `client/src/test/fetch.js`. Player tests fake the YouTube IFrame API with a `window.YT.Player` stub, so they never load YouTube. Note: `server/dev.js` does not watch files; restart `npm run dev:server` after server route changes.
 - `window.matchMedia` is faked in `client/src/test/matchMedia.js`. Use `setMobile(true|false)` to change the viewport state live in tests; `resetMatchMedia()` runs before each test.
 - Write the test first, watch it fail, then write the code (TDD).
 - Test models without a database where possible (`doc.validate()`). Do not write test data to the real Atlas database.
@@ -126,6 +125,6 @@ Client routes: `/` (Library), `/login`, `/playlists`, `/playlists/:id` (Playlist
 
 ## Deployment
 
-- One Vercel project serves both apps on the same domain. `vercel.json` rewrites `/api/*` to `server/api/index.js` (entry exports `handle(app)`) and all other paths to the client app.
+- One Vercel project serves both apps on the same domain. `vercel.json` rewrites `/api/*` to `api/index.js`, which re-exports `server/api/index.js` (a Web handler: `export default { fetch(request) }`), and all other paths to the client app. `installCommand` runs `npm run install:all` so server and client deps are installed.
 - Set the server env vars on Vercel before deploy (task `P0.8`). `CLIENT_URL` is used for same-site cookies.
 - Out of scope for MVP: Google login, sharing, social features, offline video, nested folders, email verification, password reset, native apps, notifications, admin panel, import/export.

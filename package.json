@@ -1,6 +1,7 @@
 {
   "name": "sift",
   "private": true,
+  "type": "module",
   "scripts": {
     "install:all": "npm --prefix client install && npm --prefix server install",
     "dev:client": "npm --prefix client run dev",

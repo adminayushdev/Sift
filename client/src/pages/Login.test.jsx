@@ -131,15 +131,12 @@ describe('Login page', () => {
     expect(call.body).toEqual({ email: 'a@b.com', password: 'password123' });
   });
 
-  it('shows the account and logs out for a logged-in user', async () => {
-    const { calls } = mockFetch({
+  it('redirects a logged-in user from /login to the library', async () => {
+    mockFetch({
       'GET /auth/me': { status: 200, body: { user: USER } },
-      'POST /auth/logout': { status: 200, body: { ok: true } },
     });
     renderLogin();
-    expect(await screen.findByText('a@b.com')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
-    await showForm();
-    expect(calls.some((c) => c.method === 'POST' && c.path === '/auth/logout')).toBe(true);
+    expect(await screen.findByText('Library home')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Log in' })).toBeNull();
   });
 });

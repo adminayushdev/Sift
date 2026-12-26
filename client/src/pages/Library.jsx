@@ -114,6 +114,70 @@ function AddVideoSheet({ open, onClose, playlists, onAdded }) {
   );
 }
 
+function AddToPlaylistSheet({ open, video, playlists, onClose, onAdd }) {
+  const [submittingId, setSubmittingId] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setError('');
+    }
+  }, [open, video?.id]);
+
+  const candidates = playlists.filter(
+    (playlist) => !(video?.playlistIds || []).includes(playlist.id),
+  );
+
+  function close() {
+    if (submittingId) return;
+    setError('');
+    onClose();
+  }
+
+  async function handleAdd(playlistId) {
+    setError('');
+    setSubmittingId(playlistId);
+    try {
+      await onAdd?.(playlistId);
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Could not add this video to the playlist.');
+    } finally {
+      setSubmittingId('');
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={close} title="Add to playlist">
+      {candidates.length === 0 ? (
+        <p className="text-sm text-muted">This video is already in all your playlists.</p>
+      ) : (
+        <div className="space-y-2">
+          {candidates.map((playlist) => (
+            <button
+              key={playlist.id}
+              type="button"
+              onClick={() => handleAdd(playlist.id)}
+              disabled={submittingId === playlist.id}
+              className="min-h-11 w-full rounded-control border border-border px-3 text-left text-sm font-medium disabled:opacity-60"
+            >
+              {submittingId === playlist.id ? 'Adding...' : playlist.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="mt-3 rounded-control border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
+        >
+          {error}
+        </p>
+      )}
+    </Sheet>
+  );
+}
+
 export function LibraryView({
   status = 'ready',
   error = '',
@@ -124,9 +188,18 @@ export function LibraryView({
   onToggleWatched,
   onDelete,
   onAdded,
+  onAddVideoToPlaylist,
 }) {
   const [query, setQuery] = useState('');
   const [addOpen, setAddOpen] = useState(false);
+  const [playlistTarget, setPlaylistTarget] = useState(null);
+  const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(''), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const needle = query.trim().toLowerCase();
   const filtered = needle
@@ -241,6 +314,9 @@ export function LibraryView({
                     playlists={playlists}
                     onToggleWatched={onToggleWatched}
                     onDelete={onDelete}
+                    onAddToPlaylist={
+                      onAddVideoToPlaylist ? (item) => setPlaylistTarget(item) : undefined
+                    }
                   />
                 </li>
               ))}
@@ -255,6 +331,27 @@ export function LibraryView({
         playlists={playlists}
         onAdded={onAdded}
       />
+
+      <AddToPlaylistSheet
+        open={Boolean(playlistTarget)}
+        video={playlistTarget}
+        playlists={playlists}
+        onClose={() => setPlaylistTarget(null)}
+        onAdd={async (playlistId) => {
+          await onAddVideoToPlaylist?.(playlistTarget?.id, playlistId);
+          const playlist = playlists.find((item) => item.id === playlistId);
+          setToast(`Added to ${playlist?.name ?? 'playlist'}`);
+        }}
+      />
+
+      {toast && (
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-0 bottom-24 z-30 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-chip bg-text px-4 py-2 text-sm font-medium text-white shadow-card"
+        >
+          {toast}
+        </div>
+      )}
     </section>
   );
 }
@@ -316,6 +413,23 @@ export default function Library() {
     setStatus('ready');
   };
 
+  const handleAddToPlaylist = async (videoId, playlistId) => {
+    await apiFetch(`/playlists/${playlistId}/videos`, {
+      method: 'POST',
+      body: JSON.stringify({ videoId }),
+    });
+    setVideos((list) =>
+      list.map((video) =>
+        video.id === videoId
+          ? {
+              ...video,
+              playlistIds: [...new Set([...(video.playlistIds || []), playlistId])],
+            }
+          : video,
+      ),
+    );
+  };
+
   return (
     <LibraryView
       status={status}
@@ -327,6 +441,7 @@ export default function Library() {
       onToggleWatched={handleToggleWatched}
       onDelete={handleDelete}
       onAdded={handleAdded}
+      onAddVideoToPlaylist={handleAddToPlaylist}
     />
   );
 }

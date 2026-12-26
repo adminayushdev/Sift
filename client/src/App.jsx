@@ -5,6 +5,7 @@ import { BottomNav } from './components/BottomNav.jsx';
 import { ComingSoonModal } from './components/ComingSoonModal.jsx';
 import { AuthProvider, useAuth } from './lib/auth.jsx';
 import { useIsMobile } from './lib/useIsMobile.js';
+import Account from './pages/Account.jsx';
 import Login from './pages/Login.jsx';
 import Library from './pages/Library.jsx';
 import PlaylistDetail from './pages/PlaylistDetail.jsx';
@@ -54,6 +55,14 @@ export default function App() {
               }
             />
             <Route path="/login" element={<Login />} />
+            <Route
+              path="/account"
+              element={
+                <RequireAuth>
+                  <Account />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/playlists"
               element={

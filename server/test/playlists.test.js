@@ -247,6 +247,15 @@ describe('POST /api/playlists', () => {
     expect(state.playlists).toHaveLength(2);
   });
 
+  it('rejects a duplicate name that differs only by case', async () => {
+    seedPlaylist({ userId: USER1, name: 'Learning', isDefault: true });
+
+    const dup = await postJson('/api/playlists', { name: 'learning' }, USER1);
+    expect(dup.status).toBe(400);
+    expect((await dup.json()).error.code).toBe('PLAYLIST_EXISTS');
+    expect(state.playlists).toHaveLength(1);
+  });
+
   it('returns 400 INVALID_JSON on malformed JSON', async () => {
     const res = await postJson('/api/playlists', '{not json', USER1);
     expect(res.status).toBe(400);
@@ -293,6 +302,17 @@ describe('PATCH /api/playlists/:id', () => {
     const math = seedPlaylist({ userId: USER1, name: 'Math' });
 
     const res = await patchJson(`/api/playlists/${math.id}`, { name: 'Learning' }, USER1);
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe('PLAYLIST_EXISTS');
+    expect(math.name).toBe('Math');
+  });
+
+  it('rejects renaming to another playlist name that differs only by case', async () => {
+    seedPlaylist({ userId: USER1, name: 'Learning', isDefault: true });
+    const math = seedPlaylist({ userId: USER1, name: 'Math' });
+
+    const res = await patchJson(`/api/playlists/${math.id}`, { name: 'LEARNING' }, USER1);
 
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe('PLAYLIST_EXISTS');

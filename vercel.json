@@ -1,5 +1,6 @@
 {
-  "buildCommand": "npm --prefix client install && npm --prefix client run build",
+  "installCommand": "npm run install:all",
+  "buildCommand": "npm run build",
   "outputDirectory": "client/dist",
   "functions": {
     "api/index.js": {
