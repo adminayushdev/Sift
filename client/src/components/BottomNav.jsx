@@ -4,7 +4,7 @@ import { LibraryBig, ListVideo, UserRound } from 'lucide-react';
 const tabs = [
   { to: '/', label: 'Library', icon: LibraryBig, end: true },
   { to: '/playlists', label: 'Playlists', icon: ListVideo, end: false },
-  { to: '/account', label: 'Account', icon: UserRound, end: false },
+  { to: '/login', label: 'Account', icon: UserRound, end: false },
 ];
 
 export function BottomNav() {

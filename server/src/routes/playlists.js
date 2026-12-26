@@ -57,15 +57,6 @@ async function findDefaultPlaylist(userId) {
   return learning;
 }
 
-async function hasDuplicateName(userId, name, excludeId) {
-  const list = await Playlist.find({ userId });
-  const lower = name.toLowerCase();
-  return list.some(
-    (playlist) =>
-      String(playlist.name).toLowerCase() === lower && playlistIdOf(playlist) !== excludeId,
-  );
-}
-
 playlists.get('/', async (c) => {
   await connectDb();
   const userId = c.get('userId');
@@ -80,7 +71,7 @@ playlists.post('/', async (c) => {
   const input = parseInput(nameSchema, await readJson(c));
   await connectDb();
   const userId = c.get('userId');
-  const existing = await hasDuplicateName(userId, input.name);
+  const existing = await Playlist.findOne({ userId, name: input.name });
   if (existing) {
     throw new AppError(400, 'PLAYLIST_EXISTS', 'A playlist with this name already exists');
   }
@@ -102,8 +93,8 @@ playlists.patch('/:id', async (c) => {
   await connectDb();
   const userId = c.get('userId');
   const playlist = await findOwnPlaylist(userId, id);
-  const duplicate = await hasDuplicateName(userId, input.name, playlistIdOf(playlist));
-  if (duplicate) {
+  const duplicate = await Playlist.findOne({ userId, name: input.name });
+  if (duplicate && playlistIdOf(duplicate) !== playlistIdOf(playlist)) {
     throw new AppError(400, 'PLAYLIST_EXISTS', 'A playlist with this name already exists');
   }
   playlist.name = input.name;

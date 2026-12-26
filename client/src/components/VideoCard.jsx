@@ -9,16 +9,15 @@ export function VideoCard({
   onToggleWatched,
   onDelete,
   onRemove,
-  onAddToPlaylist,
   removeTitle = 'Remove from playlist?',
   removeMessage = 'The video stays in your library.',
   removeConfirmLabel = 'Remove',
 }) {
-  const [actionsOpen, setActionsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const location = useLocation();
-  const hasMenu = Boolean(onDelete || onRemove || onAddToPlaylist);
+  const hasMenu = Boolean(onDelete || onRemove);
   const watchPath = `/watch/${video.id}`;
   const watchState = { from: location.pathname };
 
@@ -53,12 +52,12 @@ export function VideoCard({
 
       <div className="p-3">
         <h2
-          className={`text-base font-semibold leading-snug ${
+          className={`line-clamp-2 text-base font-semibold leading-snug ${
             watched ? 'text-muted' : 'text-text'
           }`}
         >
-          <Link to={watchPath} state={watchState} className="flex min-h-11 items-center">
-            <span className="line-clamp-2">{video.title}</span>
+          <Link to={watchPath} state={watchState}>
+            {video.title}
           </Link>
         </h2>
 
@@ -92,9 +91,9 @@ export function VideoCard({
             <button
               type="button"
               aria-label={`More actions for ${video.title}`}
-              aria-haspopup="dialog"
-              aria-expanded={actionsOpen}
-              onClick={() => setActionsOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted"
             >
               <MoreVertical className="h-5 w-5" aria-hidden="true" />
@@ -102,48 +101,51 @@ export function VideoCard({
           )}
         </div>
 
+        {menuOpen && (
+          <div
+            role="menu"
+            aria-label="Video actions"
+            className="mt-2 flex flex-col overflow-hidden rounded-control border border-border bg-bg"
+          >
+            {onDelete && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="min-h-11 px-3 text-left text-sm font-medium"
+              >
+                Add to playlist
+              </button>
+            )}
+            {onRemove && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setRemoveOpen(true);
+                }}
+                className="min-h-11 px-3 text-left text-sm font-medium text-danger"
+              >
+                Remove from playlist
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setConfirmOpen(true);
+                }}
+                className="min-h-11 border-t border-border px-3 text-left text-sm font-medium text-danger"
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        )}
       </div>
-
-      <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="Video actions">
-        <div className="flex flex-col gap-2">
-          {onAddToPlaylist && (
-            <button
-              type="button"
-              onClick={() => {
-                setActionsOpen(false);
-                onAddToPlaylist(video);
-              }}
-              className="min-h-11 w-full rounded-control border border-border px-3 text-left text-sm font-medium"
-            >
-              Add to playlist
-            </button>
-          )}
-          {onRemove && (
-            <button
-              type="button"
-              onClick={() => {
-                setActionsOpen(false);
-                setRemoveOpen(true);
-              }}
-              className="min-h-11 w-full rounded-control border border-border px-3 text-left text-sm font-medium text-danger"
-            >
-              Remove from playlist
-            </button>
-          )}
-          {onDelete && (
-            <button
-              type="button"
-              onClick={() => {
-                setActionsOpen(false);
-                setConfirmOpen(true);
-              }}
-              className="min-h-11 w-full rounded-control bg-danger px-3 text-left text-sm font-semibold text-white"
-            >
-              Delete
-            </button>
-          )}
-        </div>
-      </Sheet>
 
       <Sheet open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Delete video?">
         <p className="text-sm text-muted">

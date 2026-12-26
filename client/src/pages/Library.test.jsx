@@ -303,129 +303,6 @@ describe('Library page', () => {
     ).toBe('false');
   });
 
-  it('adds a video to another playlist from the card actions sheet', async () => {
-    const { calls } = await renderLibrary({
-      ...LIST_OK,
-      'POST /playlists/p2/videos': {
-        status: 200,
-        body: { playlist: { ...PLAYLISTS[1], videoCount: 1 } },
-      },
-    });
-    const card = cardFor('JavaScript in 100 Seconds');
-    fireEvent.click(
-      within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
-        name: 'Add to playlist',
-      }),
-    );
-    const picker = screen.getByRole('dialog', { name: 'Add to playlist' });
-    fireEvent.click(within(picker).getByRole('button', { name: 'JavaScript' }));
-
-    await waitFor(() =>
-      expect(within(cardFor('JavaScript in 100 Seconds')).getByText('JavaScript')).toBeTruthy(),
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
-    const post = calls.find((c) => c.method === 'POST' && c.path === '/playlists/p2/videos');
-    expect(post.body).toEqual({ videoId: 'v1' });
-  });
-
-  it('shows a success toast after adding a video to a playlist', async () => {
-    await renderLibrary({
-      ...LIST_OK,
-      'POST /playlists/p3/videos': {
-        status: 200,
-        body: { playlist: { ...PLAYLISTS[2], videoCount: 1 } },
-      },
-    });
-    const card = cardFor('JavaScript in 100 Seconds');
-    fireEvent.click(
-      within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
-        name: 'Add to playlist',
-      }),
-    );
-    const picker = screen.getByRole('dialog', { name: 'Add to playlist' });
-    fireEvent.click(within(picker).getByRole('button', { name: 'Design' }));
-
-    const status = await screen.findByRole('status');
-    expect(status.textContent).toBe('Added to Design');
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('hides playlists that already contain the video from the picker', async () => {
-    const PARTIAL = [{ ...VIDEOS[0], playlistIds: ['p1', 'p2'] }, VIDEOS[1], VIDEOS[2]];
-    await renderLibrary({
-      'GET /videos': { status: 200, body: { videos: PARTIAL } },
-      ...PLAYLISTS_OK,
-    });
-    const card = cardFor('JavaScript in 100 Seconds');
-    fireEvent.click(
-      within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
-        name: 'Add to playlist',
-      }),
-    );
-    const picker = screen.getByRole('dialog', { name: 'Add to playlist' });
-    expect(within(picker).queryByRole('button', { name: 'Learning' })).toBeNull();
-    expect(within(picker).queryByRole('button', { name: 'JavaScript' })).toBeNull();
-    expect(within(picker).getByRole('button', { name: 'Design' })).toBeTruthy();
-  });
-
-  it('shows a message when the video is already in every playlist', async () => {
-    const ALL = [{ ...VIDEOS[0], playlistIds: ['p1', 'p2', 'p3'] }, VIDEOS[1], VIDEOS[2]];
-    await renderLibrary({
-      'GET /videos': { status: 200, body: { videos: ALL } },
-      ...PLAYLISTS_OK,
-    });
-    const card = cardFor('JavaScript in 100 Seconds');
-    fireEvent.click(
-      within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
-        name: 'Add to playlist',
-      }),
-    );
-    const picker = screen.getByRole('dialog', { name: 'Add to playlist' });
-    expect(
-      await within(picker).findByText('This video is already in all your playlists.'),
-    ).toBeTruthy();
-    expect(within(picker).queryByRole('button', { name: 'Learning' })).toBeNull();
-    expect(within(picker).queryByRole('button', { name: 'JavaScript' })).toBeNull();
-    expect(within(picker).queryByRole('button', { name: 'Design' })).toBeNull();
-  });
-
-  it('keeps the picker open and shows an error when adding to a playlist fails', async () => {
-    await renderLibrary({
-      ...LIST_OK,
-      'POST /playlists/p2/videos': {
-        status: 500,
-        body: { error: { code: 'SERVER_ERROR', message: 'Could not add this video.' } },
-      },
-    });
-    const card = cardFor('JavaScript in 100 Seconds');
-    fireEvent.click(
-      within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
-        name: 'Add to playlist',
-      }),
-    );
-    const picker = screen.getByRole('dialog', { name: 'Add to playlist' });
-    fireEvent.click(within(picker).getByRole('button', { name: 'JavaScript' }));
-    const alert = await within(picker).findByRole('alert');
-    expect(alert.textContent).toContain('Could not add this video.');
-    expect(screen.getByRole('dialog', { name: 'Add to playlist' })).toBeTruthy();
-    expect(within(cardFor('JavaScript in 100 Seconds')).queryByText('JavaScript')).toBeNull();
-  });
-
   it('deletes a video through DELETE /videos/:id after confirmation', async () => {
     const { calls } = await renderLibrary({
       ...LIST_OK,
@@ -435,11 +312,7 @@ describe('Library page', () => {
     fireEvent.click(
       within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
     );
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
-        name: 'Delete',
-      }),
-    );
+    fireEvent.click(within(card).getByRole('menuitem', { name: 'Delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete video' }));
     await waitFor(() =>
       expect(screen.queryByRole('heading', { name: 'JavaScript in 100 Seconds' })).toBeNull(),
@@ -460,11 +333,7 @@ describe('Library page', () => {
     fireEvent.click(
       within(card).getByRole('button', { name: 'More actions for JavaScript in 100 Seconds' }),
     );
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Video actions' })).getByRole('button', {
-        name: 'Delete',
-      }),
-    );
+    fireEvent.click(within(card).getByRole('menuitem', { name: 'Delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete video' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not delete this video.');

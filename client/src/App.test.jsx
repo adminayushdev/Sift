@@ -93,21 +93,4 @@ describe('App gate', () => {
       screen.getByText('Videos removed from Learning are deleted from your library.'),
     ).toBeTruthy();
   });
-
-  it('redirects a logged-in user from /login to the library', async () => {
-    setMobile(true);
-    mockFetch(LOGGED_IN);
-    renderApp('/login');
-    expect(await screen.findByRole('heading', { name: 'Library' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Welcome to Sift' })).toBeNull();
-  });
-
-  it('shows the account page at /account for a logged-in user', async () => {
-    setMobile(true);
-    mockFetch(LOGGED_IN);
-    renderApp('/account');
-    expect(await screen.findByText('ana@example.com')).toBeTruthy();
-    const accountLink = screen.getAllByRole('link').find((link) => link.textContent === 'Account');
-    expect(accountLink.getAttribute('aria-current')).toBe('page');
-  });
 });

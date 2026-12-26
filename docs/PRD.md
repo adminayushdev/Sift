@@ -6,7 +6,7 @@
 
 ## 1. Overview
 
-- **What:** Sift v2 is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, track progress, and take timestamped notes. It is a mobile-only installable web app (PWA) for now. Tablet and desktop screens show a "Coming soon" modal until a desktop layout is built.
+- **What:** Sift v2 is a distraction-free YouTube learning app. Users save YouTube links, organize them into playlists, watch them in a clean player, track progress, and take timestamped notes. It is a mobile-first installable web app (PWA) and works on desktop too.
 - **Why:** Learning videos get lost in browser tabs and get interrupted by YouTube distractions. Sift keeps all learning videos in one personal library. Progress is saved, so a user continues exactly where they left off.
 - **Who:** Students and self-learners who study from YouTube, mostly on a phone.
 
@@ -111,7 +111,7 @@
   - Player: video, progress, notes
   - Playlists: playlist list, videos inside a playlist
   - Logout button (no separate profile page in MVP)
-- **Responsive behavior:** Mobile-only for now (width `< 768px`). Tablet and desktop show a "Coming soon" modal. Installed PWA opens fullscreen.
+- **Responsive behavior:** Mobile-first. Works on desktop and phone. Installed PWA opens fullscreen.
 - **States:** Show loading, empty and error states on every screen.
 
 ## 8. Non-Functional Requirements
